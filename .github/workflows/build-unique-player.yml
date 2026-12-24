@@ -53,12 +53,19 @@ jobs:
         working-directory: stream-player
         run: gradle --no-daemon assembleRelease bundleRelease
 
+      - name: Set up Android SDK Build Tools
+        uses: android-actions/setup-android@v4
+        with:
+          packages: 'build-tools;35.0.0'
+
       - name: Verify signed APK
         run: |
           set -euo pipefail
           APK="stream-player/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
-          apksigner verify --verbose --print-certs "$APK"
+          APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+          test -x "$APKSIGNER"
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
 
       - name: Upload signed APK
