@@ -1,10 +1,34 @@
 <?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="512dp" android:height="512dp" android:viewportWidth="512" android:viewportHeight="512">
- <path android:fillColor="#071A46" android:pathData="M80,0 L432,0 Q512,0 512,80 L512,432 Q512,512 432,512 L80,512 Q0,512 0,432 L0,80 Q0,0 80,0Z"/>
- <path android:fillColor="#101F69" android:pathData="M100,30 L412,30 Q482,30 482,100 L482,412 Q482,482 412,482 L100,482 Q30,482 30,412 L30,100 Q30,30 100,30Z"/>
- <path android:fillColor="#00000000" android:strokeColor="#19D9FF" android:strokeWidth="12" android:pathData="M76,318 C12,210 132,72 256,78 C400,82 508,202 438,336"/>
- <path android:fillColor="#00000000" android:strokeColor="#A54BFF" android:strokeWidth="13" android:pathData="M72,344 C148,470 360,470 448,324 C500,236 430,118 340,92"/>
- <path android:fillColor="#00000000" android:strokeColor="#36BFFF" android:strokeWidth="18" android:pathData="M104,382 C196,446 330,422 402,344"/>
- <path android:fillColor="#E9FCFF" android:pathData="M190,142 Q190,126 207,136 L368,242 Q388,256 368,270 L207,376 Q190,387 190,366Z"/>
- <path android:fillColor="#39C8FF" android:pathData="M212,170 L340,256 L212,342Z"/>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="512dp"
+    android:height="512dp"
+    android:viewportWidth="512"
+    android:viewportHeight="512">
+    <!-- Deep navy rounded app tile -->
+    <path android:fillColor="#06143D" android:pathData="M82,0 L430,0 Q512,0 512,82 L512,430 Q512,512 430,512 L82,512 Q0,512 0,430 L0,82 Q0,0 82,0Z"/>
+    <path android:fillColor="#0A205C" android:pathData="M96,24 L416,24 Q488,24 488,96 L488,416 Q488,488 416,488 L96,488 Q24,488 24,416 L24,96 Q24,24 96,24Z"/>
+    <path android:fillColor="#081A4C" android:pathData="M112,42 L400,42 Q470,42 470,112 L470,400 Q470,470 400,470 L112,470 Q42,470 42,400 L42,112 Q42,42 112,42Z"/>
+
+    <!-- Neon orbital film ribbon -->
+    <path android:fillColor="#00000000" android:strokeColor="#08DFFF" android:strokeWidth="15" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M66,292 C66,160 175,72 287,88 C405,104 478,206 430,312"/>
+    <path android:fillColor="#00000000" android:strokeColor="#8B43FF" android:strokeWidth="17" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M78,346 C154,444 314,466 416,362 C476,300 472,202 420,148"/>
+    <path android:fillColor="#00000000" android:strokeColor="#20BFFF" android:strokeWidth="12" android:strokeLineCap="round"
+        android:pathData="M96,374 C188,438 324,416 394,340"/>
+
+    <!-- Film frames along the lower orbital ribbon -->
+    <path android:fillColor="#0A235F" android:strokeColor="#28CFFF" android:strokeWidth="5" android:pathData="M142,365 L174,378 L166,407 L132,393Z"/>
+    <path android:fillColor="#0A235F" android:strokeColor="#28CFFF" android:strokeWidth="5" android:pathData="M192,382 L226,390 L222,421 L188,414Z"/>
+    <path android:fillColor="#0A235F" android:strokeColor="#28CFFF" android:strokeWidth="5" android:pathData="M244,389 L279,390 L281,421 L246,422Z"/>
+    <path android:fillColor="#0A235F" android:strokeColor="#A65BFF" android:strokeWidth="5" android:pathData="M298,381 L332,373 L342,402 L308,412Z"/>
+    <path android:fillColor="#0A235F" android:strokeColor="#A65BFF" android:strokeWidth="5" android:pathData="M350,360 L380,344 L395,370 L365,388Z"/>
+
+    <!-- Main play button -->
+    <path android:fillColor="#071B55" android:strokeColor="#B9F8FF" android:strokeWidth="10" android:pathData="M185,135 Q185,116 205,128 L380,239 Q404,256 380,273 L205,384 Q185,396 185,376Z"/>
+    <path android:fillColor="#18BFFF" android:pathData="M220,174 L345,256 L220,338Z"/>
+    <path android:fillColor="#E8FFFF" android:pathData="M220,174 L345,256 L220,338Z"/>
+
+    <!-- Small sparkle -->
+    <path android:fillColor="#FFFFFF" android:pathData="M154,105 L160,124 L179,130 L160,136 L154,155 L148,136 L129,130 L148,124Z"/>
 </vector>
