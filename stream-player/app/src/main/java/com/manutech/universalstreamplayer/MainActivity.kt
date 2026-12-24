@@ -336,7 +336,7 @@ class MainActivity : AppCompatActivity() {
             action == android.content.Intent.ACTION_SEND ||
             action == android.content.Intent.ACTION_SEND_MULTIPLE) {
             if (sharedUri == null) {
-                val detail = "External app opened Universal Player but did not provide a media URL (action=$action, type=${incoming.type ?: "none"})."
+                val detail = "External app opened Unique Player but did not provide a media URL (action=$action, type=${incoming.type ?: "none"})."
                 status.text = detail
                 android.util.Log.e("UniversalPlayerIntent", "$detail extras=${incoming.extras?.keySet()?.joinToString() ?: "none"}")
                 Toast.makeText(this, "CloudStream ने वीडियो लिंक नहीं भेजी। Share/Open with में URL भेजें।", Toast.LENGTH_LONG).show()
@@ -432,7 +432,7 @@ class MainActivity : AppCompatActivity() {
             panel.addView(View(this).apply { setBackgroundColor(0xFF26364A.toInt()) }, LinearLayout.LayoutParams(-1, 1))
         }
         panel.addView(TextView(this).apply {
-            text = "UNIVERSAL PLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
+            text = "UNIQUE PLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
         })
         item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
@@ -456,7 +456,7 @@ class MainActivity : AppCompatActivity() {
         val installedVersion = info.versionName ?: "Unknown"
         val installedCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 8) }
-        panel.addView(TextView(this).apply { text = "UNIVERSAL PLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
+        panel.addView(TextView(this).apply { text = "UNIQUE PLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
         panel.addView(TextView(this).apply { text = "Installed Version: $installedVersion (Build $installedCode)"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 10, 0, 8) })
         val latestStatus = TextView(this).apply { text = "Latest Available Version: Tap Check for Updates"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 4, 0, 12) }
         panel.addView(latestStatus)
@@ -477,10 +477,10 @@ class MainActivity : AppCompatActivity() {
                 val downloadLink = "https://github.com/BDM012395/Universal-Player-Updates/releases/latest/download/Universal-Player.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Universal Player")
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Download Universal Player:\n$downloadLink")
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Unique Player")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "Download Unique Player:\n$downloadLink")
                 }
-                startActivity(android.content.Intent.createChooser(sendIntent, "Share Universal Player"))
+                startActivity(android.content.Intent.createChooser(sendIntent, "Share Unique Player"))
             }
         })
         val aboutDialog = AlertDialog.Builder(this).setTitle("About").setView(panel).setPositiveButton("CLOSE", null).create()
@@ -594,7 +594,7 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
         }
         splash.addView(ImageView(this).apply { setImageResource(R.drawable.nova_logo); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dpSplash(148), dpSplash(148)))
-        splash.addView(TextView(this).apply { text = "UNIVERSAL PLAYER"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
+        splash.addView(TextView(this).apply { text = "UNIQUE PLAYER"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
         val made = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
         made.addView(TextView(this).apply { text = "MADE WITH "; textSize = 13f; setTextColor(0xFFE7EDF9.toInt()) })
         made.addView(TextView(this).apply { text = "♥"; textSize = 19f; setTextColor(0xFFFF304F.toInt()) })
@@ -838,7 +838,7 @@ class MainActivity : AppCompatActivity() {
             setSingleLine(true)
         }
         val linkInput = EditText(this).apply {
-            hint = "Stream URL या Universal Player Playback Package paste करें"
+            hint = "Stream URL या Unique Player Playback Package paste करें"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 2
             maxLines = 5
@@ -934,7 +934,7 @@ class MainActivity : AppCompatActivity() {
         val existingUris = libraryEntries.map { it.uri }.toHashSet()
         libraryEntries.addAll(0, newEntries.filter { it.uri !in existingUris })
         saveLocalLibrary()
-        status.text = "${newEntries.size} IPTV channels आपकी NOVA Library में सेव हो गए।"
+        status.text = "${newEntries.size} IPTV channels आपकी Unique Player library में सेव हो गए।"
         if (showScreen) showIptvCategories()
     }
 
@@ -1182,7 +1182,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(0xFF171F2B.toInt())
         }
         header.addView(TextView(this).apply {
-            text = "NOVA  •  LIVE TV"
+            text = "UNIQUE  •  LIVE TV"
             textSize = 18f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(-1)
@@ -3085,7 +3085,7 @@ class MainActivity : AppCompatActivity() {
             .put("clearKey", currentPlaybackClearKey)
         val clipboardText = "NOVA_PLAYBACK_V1:" + payload.toString()
         val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Universal Player playback package", clipboardText))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Unique Player playback package", clipboardText))
         val details = buildList {
             add("Video URL")
             if (currentPlaybackHeaders.isNotEmpty()) add("request headers")
@@ -3426,6 +3426,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() { pv.player = null; player?.release(); player = null; super.onDestroy() }
 
     companion object {
-        private const val ACTION_PIP_CLOSE = "com.manutech.uniqueplayer.PIP_CLOSE"
+        private const val ACTION_PIP_CLOSE = "com.manutech.universalstreamplayer.PIP_CLOSE"
     }
 }

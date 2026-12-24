@@ -135,7 +135,7 @@ class PlayerSettingsActivity : AppCompatActivity() {
     }
     private fun showPrivacy() {
         shell("Privacy & Permissions", "Permissions and data")
-        row("App permissions", "Android के permission manager में Universal Player की permissions देखें।") {
+        row("App permissions", "Android के permission manager में Unique Player की permissions देखें।") {
             try { startActivity(android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:$packageName"))) } catch (_: Exception) {}
         }
         row("Privacy", "App को media/playlist URLs चलाने के लिए network access चाहिए। इस पेज से IPTV या channel catalogue में कोई बदलाव नहीं होता।")
