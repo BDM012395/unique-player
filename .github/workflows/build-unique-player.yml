@@ -1,4 +1,4 @@
-name: Build UNIQUE PLAYER APK
+name: Build UNIQUE PLAYER Signed Release
 
 on:
   workflow_dispatch:
@@ -30,20 +30,47 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build UNIQUE PLAYER APK
-        working-directory: stream-player
-        run: gradle --no-daemon assembleDebug
-
-      - name: Verify APK
+      - name: Configure stable signing
+        env:
+          UNIQUE_KEYSTORE_BASE64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+          UNIQUE_KEYSTORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          UNIQUE_KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          UNIQUE_KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          APK="stream-player/app/build/outputs/apk/debug/app-debug.apk"
+          test -n "$UNIQUE_KEYSTORE_BASE64"
+          test -n "$UNIQUE_KEYSTORE_PASSWORD"
+          test -n "$UNIQUE_KEY_ALIAS"
+          test -n "$UNIQUE_KEY_PASSWORD"
+          echo "$UNIQUE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/unique-player-release.jks"
+          chmod 600 "$RUNNER_TEMP/unique-player-release.jks"
+          echo "UNIQUE_KEYSTORE_PATH=$RUNNER_TEMP/unique-player-release.jks" >> "$GITHUB_ENV"
+          echo "UNIQUE_KEYSTORE_PASSWORD=$UNIQUE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "UNIQUE_KEY_ALIAS=$UNIQUE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "UNIQUE_KEY_PASSWORD=$UNIQUE_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK and Play Store bundle
+        working-directory: stream-player
+        run: gradle --no-daemon assembleRelease bundleRelease
+
+      - name: Verify signed APK
+        run: |
+          set -euo pipefail
+          APK="stream-player/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
+          apksigner verify --verbose --print-certs "$APK"
           sha256sum "$APK"
 
-      - name: Upload installable APK
+      - name: Upload signed APK
         uses: actions/upload-artifact@v4
         with:
-          name: UNIQUE-PLAYER-APK
-          path: stream-player/app/build/outputs/apk/debug/app-debug.apk
-          retention-days: 30
+          name: UNIQUE-PLAYER-SIGNED-APK
+          path: stream-player/app/build/outputs/apk/release/app-release.apk
+          retention-days: 90
+
+      - name: Upload Play Store AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: UNIQUE-PLAYER-PLAY-STORE-AAB
+          path: stream-player/app/build/outputs/bundle/release/app-release.aab
+          retention-days: 90
