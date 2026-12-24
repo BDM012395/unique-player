@@ -1,0 +1,32 @@
+import tempfile, unittest, subprocess, sys
+from pathlib import Path
+SCRIPT=Path(__file__).resolve().parents[1]/"integrate.py"
+A="http://schemas.android.com/apk/res/android"
+def put(root,path,data):
+ p=root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data);return p
+class Overlay(unittest.TestCase):
+ def test_launcher_identity_and_separate_section(self):
+  with tempfile.TemporaryDirectory() as d:
+   r=Path(d); c=r/"cs"; p=r/"player"
+   put(c,"settings.gradle.kts",'include(":app", ":library", ":docs")')
+   put(c,"app/build.gradle.kts",'applicationId = "com.lagradost.cloudstream3"\ndependencies {\n}')
+   put(c,"app/src/main/AndroidManifest.xml",f'<manifest xmlns:android="{A}"><uses-permission android:name="android.permission.INTERNET"/><application android:usesCleartextTraffic="true"><activity android:name=".ui.account.AccountSelectActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter></activity></application></manifest>')
+   put(c,"app/src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\n        // Always Ask option\n        AlwaysAskAction(),')
+   put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",'class AccountSelectActivity')
+   put(p,"stream-player/app/src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",'R.layout.activity_main handleIncomingVideoIntent(intent) media_headers')
+   put(p,"stream-player/app/src/main/res/layout/activity_main.xml",'<LinearLayout><TextView android:text="ADVANCED"/></LinearLayout>')
+   put(p,"stream-player/app/src/main/res/xml/file_paths.xml",'<paths/>')
+   put(p,"stream-player/app/src/main/AndroidManifest.xml",f'<manifest xmlns:android="{A}"><application><activity android:name=".MainActivity" android:supportsPictureInPicture="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter></activity></application></manifest>')
+   put(p,"cloudstream-app-patch/app/src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt",'import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled\ncontext?.isAppInstalled("com.manutech.universalstreamplayer") != false\nsetPackage("com.manutech.universalstreamplayer")')
+   x=subprocess.run([sys.executable,str(SCRIPT),"--cloudstream",str(c),"--player-source",str(p)],capture_output=True,text=True)
+   self.assertEqual(x.returncode,0,x.stdout+x.stderr)
+   m=(c/"app/src/main/AndroidManifest.xml").read_text()
+   self.assertNotIn("android.intent.action.MAIN",m)
+   self.assertIn("UNIQUE PLAYER",m)
+   pm=(c/"universal-player/src/main/AndroidManifest.xml").read_text()
+   self.assertIn("android.intent.category.LAUNCHER",pm)
+   self.assertIn("cloudstream_button",(c/"universal-player/src/main/res/layout/activity_universal_player.xml").read_text())
+   self.assertIn("AccountSelectActivity",(c/"universal-player/src/main/java/com/manutech/universalstreamplayer/MainActivity.kt").read_text())
+   self.assertIn('com.manutech.uniqueplayer',(c/"app/build.gradle.kts").read_text())
+   self.assertIn("UniversalPlayerAction()", (c/"app/src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt").read_text())
+if __name__=="__main__": unittest.main()

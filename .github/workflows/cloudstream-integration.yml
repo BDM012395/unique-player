@@ -1,0 +1,41 @@
+name: UNIQUE PLAYER + CloudStream integration validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/cloudstream-separate-section]
+    paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
+permissions:
+  contents: read
+jobs:
+  overlay-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: unique-player}
+      - uses: actions/checkout@v4
+        with:
+          repository: recloudstream/cloudstream
+          ref: 3796406e636356f556c16e04e1da4e37d6a19038
+          path: cloudstream
+      - name: Python overlay regression tests
+        run: |
+          python3 -m py_compile unique-player/integration/scripts/integrate.py unique-player/integration/tests/test_integrate.py
+          python3 -m unittest discover -s unique-player/integration/tests -v
+      - name: Apply integration overlay
+        run: |
+          python3 unique-player/integration/scripts/integrate.py --cloudstream "$GITHUB_WORKSPACE/cloudstream" --player-source "$GITHUB_WORKSPACE/unique-player"
+      - uses: actions/setup-java@v4
+        with: {distribution: temurin, java-version: '17'}
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Compile complete app
+        working-directory: cloudstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:compileStableDebugKotlin :app:assembleStableDebug
+      - name: Verify output
+        run: |
+          APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
+          test -s "$APK"
+          sha256sum "$APK"

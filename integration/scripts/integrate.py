@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Build the CloudStream runtime overlay inside the existing UNIQUE PLAYER app."""
+from __future__ import annotations
+import argparse, shutil, xml.etree.ElementTree as ET
+from pathlib import Path
+
+PKG = "com.manutech.universalstreamplayer"
+APP_ID = "com.manutech.uniqueplayer"
+ANDROID = "http://schemas.android.com/apk/res/android"
+TOOLS = "http://schemas.android.com/tools"
+
+def once(s, old, new, label):
+    n=s.count(old)
+    if n != 1: raise SystemExit(f"{label}: expected one anchor, found {n}")
+    return s.replace(old,new,1)
+
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--cloudstream",required=True,type=Path)
+    p.add_argument("--player-source",required=True,type=Path)
+    a=p.parse_args(); cs=a.cloudstream.resolve(); src=a.player_source.resolve()
+    app=cs/"app"; player=src/"stream-player"/"app"
+    required=[cs/"settings.gradle.kts",app/"build.gradle.kts",
+      app/"src/main/AndroidManifest.xml",
+      app/"src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",
+      player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
+      player/"src/main/res/layout/activity_main.xml",
+      player/"src/main/res/xml/file_paths.xml"]
+    missing=[str(x) for x in required if not x.is_file()]
+    if missing: raise SystemExit("Missing pinned inputs: "+", ".join(missing))
+    main_src=(player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt").read_text()
+    if "handleIncomingVideoIntent(intent)" not in main_src or "media_headers" not in main_src:
+        raise SystemExit("Player does not expose the required incoming stream metadata handler")
+
+    # Embed the current player source and its resources as an Android library.
+    mod=cs/"universal-player"
+    if mod.exists(): shutil.rmtree(mod)
+    (mod/"src/main/java").mkdir(parents=True)
+    shutil.copytree(player/"src/main/java/com/manutech",mod/"src/main/java/com/manutech",dirs_exist_ok=True)
+    shutil.copytree(player/"src/main/res",mod/"src/main/res",dirs_exist_ok=True)
+    layout=mod/"src/main/res/layout/activity_main.xml"
+    layout.rename(mod/"src/main/res/layout/activity_universal_player.xml")
+    activity=mod/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt"
+    code=activity.read_text()
+    code=once(code,"R.layout.activity_main","R.layout.activity_universal_player","Player layout rename")
+    code=once(code,'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }',
+      'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }\n'
+      '        findViewById<Button>(R.id.cloudstream_button).setOnClickListener {\n'
+      '            startActivity(android.content.Intent().setClassName(this, "com.lagradost.cloudstream3.ui.account.AccountSelectActivity"))\n'
+      '        }',"CloudStream section navigation")
+    activity.write_text(code)
+    xml=mod/"src/main/res/layout/activity_universal_player.xml"
+    x=xml.read_text()
+    x=once(x,'  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"',
+      '  <Button android:id="@+id/cloudstream_button" android:layout_width="match_parent"\n'
+      '   android:layout_height="52dp" android:layout_marginTop="12dp" android:text="CLOUDSTREAM  •  EXTENSIONS & DISCOVER"\n'
+      '   android:textAllCaps="false" android:textColor="#FFFFFF" android:backgroundTint="#214B3B"/>\n'
+      '  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"',
+      "CloudStream home entry")
+    xml.write_text(x)
+
+    # A unique FileProvider avoids collision with CloudStream's provider.
+    (mod/"src/main/java/com/manutech/universalstreamplayer/UniversalPlayerFileProvider.kt").write_text(
+      "package com.manutech.universalstreamplayer\nclass UniversalPlayerFileProvider : androidx.core.content.FileProvider()\n")
+    (mod/"build.gradle.kts").write_text("""plugins { id("com.android.library") }
+android {
+ namespace = "com.manutech.universalstreamplayer"
+ compileSdk = 35
+ defaultConfig { minSdk = 23 }
+ compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+ kotlinOptions { jvmTarget = "17" }
+}
+dependencies {
+ implementation("androidx.core:core-ktx:1.15.0")
+ implementation("androidx.work:work-runtime-ktx:2.10.1")
+ implementation("androidx.appcompat:appcompat:1.7.0")
+ implementation("com.google.android.material:material:1.12.0")
+ implementation("androidx.media3:media3-exoplayer:1.5.1")
+ implementation("androidx.media3:media3-exoplayer-hls:1.5.1")
+ implementation("androidx.media3:media3-exoplayer-dash:1.5.1")
+ implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.5.1")
+ implementation("androidx.media3:media3-exoplayer-rtsp:1.5.1")
+ implementation("androidx.media3:media3-ui:1.5.1")
+}
+""")
+    # Keep existing player VIEW/SEND filters and make it the sole launcher.
+    srcroot=ET.parse(player/"src/main/AndroidManifest.xml").getroot()
+    act=next((e for e in srcroot.findall("./application/activity") if e.get("{"+ANDROID+"}name")==".MainActivity"),None)
+    if act is None: raise SystemExit("Player MainActivity manifest entry missing")
+    filters=[]
+    for f in act.findall("intent-filter"):
+      actions={e.get("{"+ANDROID+"}name") for e in f.findall("action")}
+      if "android.intent.action.MAIN" not in actions: filters.append(ET.tostring(f,encoding="unicode"))
+    if not filters: raise SystemExit("No player media/share filters found")
+    (mod/"src/main/AndroidManifest.xml").write_text(
+      '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>'
+      f'<activity android:name="{PKG}.MainActivity" android:exported="true" android:launchMode="singleTask" '
+      'android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" '
+      'android:supportsPictureInPicture="true" android:resizeableActivity="true" android:theme="@style/Theme.UniversalStreamPlayer">'
+      '<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>'
+      + "".join(filters) + '</activity>'
+      f'<activity android:name="{PKG}.PlayerSettingsActivity" android:exported="false"/>'
+      f'<activity android:name="{PKG}.WebBrowserActivity" android:exported="false" android:configChanges="orientation|screenSize|keyboardHidden"/>'
+      f'<provider android:name="{PKG}.UniversalPlayerFileProvider" android:authorities="${{applicationId}}.fileprovider" android:exported="false" android:grantUriPermissions="true">'
+      '<meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/file_paths"/></provider>'
+      '</application></manifest>')
+
+    # Keep CloudStream's real runtime and account page; remove only its launcher role.
+    mp=app/"src/main/AndroidManifest.xml"; tree=ET.parse(mp); root=tree.getroot()
+    ET.register_namespace("android",ANDROID); ET.register_namespace("tools",TOOLS)
+    account=next((e for e in root.findall("./application/activity") if e.get("{"+ANDROID+"}name")==".ui.account.AccountSelectActivity"),None)
+    if account is None: raise SystemExit("CloudStream AccountSelectActivity not found")
+    for f in list(account.findall("intent-filter")):
+      actions={e.get("{"+ANDROID+"}name") for e in f.findall("action")}
+      if "android.intent.action.MAIN" in actions: account.remove(f)
+    appnode=root.find("application")
+    appnode.set("{"+ANDROID+"}label","UNIQUE PLAYER")
+    appnode.set("{"+ANDROID+"}taskAffinity",APP_ID)
+    mp.write_text(ET.tostring(root,encoding="unicode"),encoding="utf-8")
+
+    settings=cs/"settings.gradle.kts"; s=settings.read_text()
+    s=once(s,'include(":app", ":library", ":docs")','include(":app", ":library", ":docs", ":universal-player")',"Gradle module registration")
+    settings.write_text(s)
+    gp=app/"build.gradle.kts"; g=gp.read_text()
+    g=once(g,'applicationId = "com.lagradost.cloudstream3"',f'applicationId = "{APP_ID}"',"Preserve UNIQUE PLAYER package identity")
+    g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
+    gp.write_text(g)
+
+    # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
+    patch=src/"cloudstream-app-patch/app/src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt"
+    if not patch.is_file(): raise SystemExit("UniversalPlayerAction patch missing")
+    action=patch.read_text()
+    action=action.replace('import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled\n','')
+    action=action.replace('context?.isAppInstalled("com.manutech.universalstreamplayer") != false','context != null')
+    action=action.replace('setPackage("com.manutech.universalstreamplayer")',
+                          f'setClass(context, {PKG}.MainActivity::class.java)')
+    if 'setClass(context, '+PKG+'.MainActivity::class.java)' not in action:
+      raise SystemExit("CloudStream playback action did not route to embedded player")
+    dest=app/"src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt"
+    dest.parent.mkdir(parents=True,exist_ok=True); dest.write_text(action)
+    cp=app/"src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt"
+    click=cp.read_text()
+    click=once(click,'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\n',
+      'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\nimport com.lagradost.cloudstream3.actions.temp.UniversalPlayerAction\n',"Playback action import")
+    click=once(click,'        // Always Ask option\n        AlwaysAskAction(),',
+      '        UniversalPlayerAction(),\n        // Always Ask option\n        AlwaysAskAction(),',"Playback action registration")
+    cp.write_text(click)
+    print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section.")
+
+if __name__=="__main__": main()
