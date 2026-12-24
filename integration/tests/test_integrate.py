@@ -1,6 +1,6 @@
 import tempfile, unittest, subprocess, sys
 from pathlib import Path
-SCRIPT=Path(__file__).resolve().parents[1]/"integrate.py"
+SCRIPT=Path(__file__).resolve().parents[1]/"scripts"/"integrate.py"
 A="http://schemas.android.com/apk/res/android"
 def put(root,path,data):
  p=root/path;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(data);return p
