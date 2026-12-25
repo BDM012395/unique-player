@@ -33,6 +33,16 @@ def main():
     if "handleIncomingVideoIntent(intent)" not in main_src or "media_headers" not in main_src:
         raise SystemExit("Player does not expose the required incoming stream metadata handler")
 
+    # StreamBoost's precompiled BoostedIPlayer expects the Compose ABI marker
+    # on CS3IPlayer. The pinned CloudStream source lacks it, so expose the
+    # stable integer field explicitly to preserve binary compatibility.
+    cs_player=app/"src/main/java/com/lagradost/cloudstream3/ui/player/CS3IPlayer.kt"
+    player_code=cs_player.read_text()
+    player_code=once(player_code,"    companion object {",
+      "    companion object {\n        @JvmField val `$stable`: Int = 0",
+      "CS3IPlayer binary stability marker")
+    cs_player.write_text(player_code)
+
     # Embed the current player source and its resources as an Android library.
     mod=cs/"universal-player"
     if mod.exists(): shutil.rmtree(mod)
