@@ -323,11 +323,10 @@ dependencies {
                 _currentSearch.postValue(expandableSearches.toMap())
                 val list = bundleSearch(expandableSearches)
                 _searchResponse.postValue(Resource.Success(list))"""
-    if(!s.includes(old_block)) throw new Error("Pinned SearchViewModel block no longer matches; no write performed");
+    if old_block not in vm_code:
+        raise SystemExit("Pinned provider-search implementation changed; refusing unsafe patch")
     vm_code = vm_code.replace(old_block, new_block, 1)
     search_vm.write_text(vm_code)
-
-
 
     print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; search feedback enabled.")
 
