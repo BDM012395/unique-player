@@ -61,6 +61,7 @@ class UniversalPlayerAction : VideoClickAction() {
             setClass(context, com.manutech.universalstreamplayer.MainActivity::class.java)
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
             setDataAndType(Uri.parse(selectedLink.url), mime)
+            putExtra("cloudstream_return_on_back", true)
             putExtra("media_headers", headersJson.toString())
             putExtra("media_mime", mime)
             streamHeaders.entries.firstOrNull { it.key.equals("User-Agent", true) }
