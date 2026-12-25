@@ -14,6 +14,7 @@ class Overlay(unittest.TestCase):
    put(c,"app/src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\n        // Always Ask option\n        AlwaysAskAction(),')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",'class AccountSelectActivity')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",'            return VideoClickActionHolder.uniqueIdToId(playerPref) ?: ACTION_PLAY_EPISODE_IN_PLAYER')
+   put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",'            return VideoClickActionHolder.uniqueIdToId(playerPref) ?: ACTION_PLAY_EPISODE_IN_PLAYER')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/player/CS3IPlayer.kt",'class CS3IPlayer { companion object { } }')
    put(p,"stream-player/app/src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",'R.layout.activity_main handleIncomingVideoIntent(intent) media_headers findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }')
    put(p,"stream-player/app/src/main/res/layout/activity_main.xml",'<LinearLayout>  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"/></LinearLayout>')
