@@ -590,6 +590,16 @@ class MainActivity : AppCompatActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) updatePictureInPictureParams()
     }
 
+    private fun isExternalPlaybackIntent(incoming: android.content.Intent?): Boolean {
+        if (incoming == null) return false
+        return incoming.action == android.content.Intent.ACTION_VIEW ||
+            incoming.action == android.content.Intent.ACTION_SEND ||
+            incoming.action == android.content.Intent.ACTION_SEND_MULTIPLE ||
+            incoming.hasExtra("media_url") ||
+            incoming.hasExtra("media_headers") ||
+            incoming.hasExtra(android.content.Intent.EXTRA_STREAM)
+    }
+
     private fun showBrandSplash() {
         val splash = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
