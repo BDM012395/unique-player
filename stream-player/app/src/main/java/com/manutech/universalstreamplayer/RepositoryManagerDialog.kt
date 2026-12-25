@@ -299,7 +299,12 @@ class RepositoryManagerDialog(private val context: Context) {
                 setTextColor(Color.LTGRAY)
             })
             val packageKey = provider.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
-            val stagedFile = java.io.File(context.filesDir, "provider_packages/$packageKey.cs3")
+            // The same internalName may exist in different repositories. Keep each
+            // repository's verified package in its own stable app-private directory.
+            val repositoryKey = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(provider.repository.toByteArray(Charsets.UTF_8))
+                .take(8).joinToString("") { "%02x".format(it) }
+            val stagedFile = java.io.File(context.filesDir, "provider_packages/$repositoryKey/$packageKey.cs3")
             val packageButton = Button(context).apply {
                 text = if (stagedFile.exists()) "PACKAGE DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
                 isEnabled = provider.state != 0 && provider.fileSize in 1..MAX_PLUGIN_BYTES &&
