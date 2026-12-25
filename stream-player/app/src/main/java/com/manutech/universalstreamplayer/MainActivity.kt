@@ -1661,9 +1661,22 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             setOnClickListener {
                 dialog.dismiss()
-                startActivity(android.content.Intent().setClassName(
-                    packageName, "com.lagradost.cloudstream3.UniversalPlayerExtensionsActivity"
-                ))
+                val extensionsIntent = android.content.Intent().setClassName(
+                    "com.lagradost.cloudstream3", "com.lagradost.cloudstream3.UniversalPlayerExtensionsActivity"
+                )
+                if (packageManager.resolveActivity(extensionsIntent, 0) != null) {
+                    startActivity(extensionsIntent)
+                } else {
+                    android.util.Log.w(
+                        "UniquePlayerExtensions",
+                        "CloudStream extension runtime is not bundled; refusing to launch a non-existent in-app Activity."
+                    )
+                    Toast.makeText(
+                        this@MainActivity,
+                        "CloudStream Extensions Runtime अभी इस ऐप में जोड़ा नहीं गया है।",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(TextView(this).apply {
