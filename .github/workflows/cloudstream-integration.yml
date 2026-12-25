@@ -36,10 +36,29 @@ jobs:
         run: |
           chmod +x ./gradlew
           ./gradlew --no-daemon :app:compileStableDebugKotlin :app:assembleStableDebug
-      - name: Verify output
+      - name: Decode existing UNIQUE PLAYER signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/unique-player.jks"
+      - name: Sign and verify installable APK
+        env:
+          STORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
         run: |
           APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
           test -s "$APK"
-          sha256sum "$APK"
+          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-1.10.84.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/unique-player.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$OUT" "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$OUT"
+          sha256sum "$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UNIQUE-PLAYER-CLOUDSTREAM-SIGNED-APK
+          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.84.apk
+          if-no-files-found: error
+          retention-days: 14
 
 # trigger validation after syntax repair
