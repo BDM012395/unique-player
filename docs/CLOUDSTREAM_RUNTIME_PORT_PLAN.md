@@ -70,6 +70,12 @@ The source-level follow-up confirms several implementation constraints that shou
 - The upstream manager uses `PathClassLoader(filePath, context.classLoader)` and reflective loading of `manifest.pluginClassName`, then tracks plugin instances, URLs, classloaders, and persistent plugin records. A safe port needs explicit install/update rollback, classloader ownership, registration rollback if `load()` fails, `beforeUnload()` handling, and restart behavior. Classloader unloading is not guaranteed merely by dropping a reference; do not promise hot-unload without testing.
 - The upstream loader also imports CloudStream application-specific state and UI classes (for example `CloudStreamApp`, `MainActivity`, `R`, repository storage, notifications, and provider settings). Those are not part of the standalone provider contract and must not be copied as-is into UNIQUE PLAYER.
 
+### Expanded host handoff implemented
+
+The host handoff model now carries provider URL, request headers, referer, optional MIME type/title/quality, a constrained stream kind (VIDEO/HLS/DASH), and subtitle URL/language/label/MIME metadata. Referer is merged into request headers unless the provider already supplied a referer header. HLS and DASH stream kinds map to Media3 manifest MIME hints; torrent and magnet are intentionally not represented because UNIQUE PLAYER has no torrent source. Subtitle URLs are validated as HTTP(S), and subtitle MIME is supplied or inferred for VTT, SRT and SSA/ASS. The existing Media3 `MediaItem` receives subtitle configurations, and the DASH DRM-inspection retry preserves them.
+
+This is a metadata bridge only. Per-subtitle custom headers, provider extractor interceptors, periodic verifier jobs, alternate audio tracks, torrent/magnet, and provider-side DRM negotiation are not implemented by this handoff. The existing player's generic request headers are used for the main media request and its configured DRM request; they are not a substitute for a full provider-specific networking stack.
+
 ### Provider calls and playback metadata that must not be dropped
 
 The public provider contract also includes `quickSearch(query)`, `extractorVerifierJob(extractorData)`, and `getVideoInterceptor(extractorLink)`. The verifier is relevant to expiring streams that need periodic keep-alive/polling. The interceptor hook can affect the HTTP request used by Media3 and cannot be represented by a URL/header-only handoff in every case.
