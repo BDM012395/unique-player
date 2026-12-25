@@ -241,11 +241,15 @@ dependencies {
       "Hide search status while editing query")
     search_fragment.write_text(search_code)
 
-    # Provider calls run concurrently, but the previous SearchViewModel mutated a
-    # regular MutableMap from each worker. Collect responses first, then merge on
-    # the parent coroutine to prevent provider sections disappearing under load.
+    # Search providers concurrently, but merge results on the parent coroutine.
+    # If a Devanagari query returns nothing, retry with a Latin transliteration so
+    # English-indexed providers can still match titles such as "Ramayana".
     search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
     vm_code = search_vm.read_text()
+    if "import android.icu.text.Transliterator" not in vm_code:
+        vm_code = once(vm_code, "package com.lagradost.cloudstream3.ui.search\\n",
+          "package com.lagradost.cloudstream3.ui.search\\n\\nimport android.icu.text.Transliterator\\nimport android.os.Build\\n",
+          "Hindi search transliteration imports")
     old_block = """                repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }.amap { a -> // Parallel
@@ -267,16 +271,43 @@ dependencies {
 
                 _searchResponse.postValue(Resource.Success(list))"""
     new_block = """                val activeRepos = repos.filter { a ->
-                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                    (ignoreSettings || providersActive.isEmpty() || providersActive.contains(a.name)) &&
+                        (!isQuickSearch || a.hasQuickSearch)
                 }
-                val providerResults = activeRepos.amap { a ->
+
+                var providerResults = activeRepos.amap { a ->
                     val result = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
                     a to result
                 }
 
                 if (currentSearchIndex != currentIndex) return@withContext
 
-                // Shared map is updated only here, never by parallel provider workers.
+                val hasOriginalResults = providerResults.any { (_, result) ->
+                    result is Resource.Success && result.value.items.isNotEmpty()
+                }
+                val romanizedQuery = if (
+                    !hasOriginalResults &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.N &&
+                    query.any { Character.UnicodeBlock.of(it) == Character.UnicodeBlock.DEVANAGARI }
+                ) {
+                    try {
+                        Transliterator.getInstance("Devanagari-Latin; Latin-ASCII")
+                            .transliterate(query).trim().takeIf { it.isNotBlank() && !it.equals(query, true) }
+                    } catch (_: Exception) {
+                        null
+                    }
+                } else null
+
+                // Retry only when the native-script search returned no results.
+                if (romanizedQuery != null) {
+                    providerResults = activeRepos.amap { a ->
+                        val result = if (isQuickSearch) a.quickSearch(romanizedQuery) else a.search(romanizedQuery, 1)
+                        a to result
+                    }
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+
                 expandableSearches.clear()
                 providerResults.forEach { (provider, result) ->
                     if (result is Resource.Success) {
@@ -292,9 +323,11 @@ dependencies {
                 _currentSearch.postValue(expandableSearches.toMap())
                 val list = bundleSearch(expandableSearches)
                 _searchResponse.postValue(Resource.Success(list))"""
-    if old_block not in vm_code:
-        raise SystemExit("Pinned provider-search implementation changed; refusing unsafe patch")
-    search_vm.write_text(vm_code.replace(old_block, new_block, 1))
+    if(!s.includes(old_block)) throw new Error("Pinned SearchViewModel block no longer matches; no write performed");
+    vm_code = vm_code.replace(old_block, new_block, 1)
+    search_vm.write_text(vm_code)
+
+
 
     print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; search feedback enabled.")
 
