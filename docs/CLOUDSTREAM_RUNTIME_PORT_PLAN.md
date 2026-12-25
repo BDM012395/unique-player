@@ -1,0 +1,71 @@
+# CloudStream 4.8.0 runtime integration assessment
+
+## Current state
+
+The repository browser in this branch reads CloudStream-compatible repository manifests and provider metadata. It does not download, install, load, or execute provider packages. It must not be described as a working CloudStream extension runtime.
+
+## Upstream version examined
+
+This assessment uses the official `recloudstream/cloudstream` tag `v4.8.0`.
+
+Relevant upstream implementation:
+- `library/src/commonMain/kotlin/com/lagradost/cloudstream3/plugins/BasePlugin.kt`
+- `app/src/main/java/com/lagradost/cloudstream3/plugins/PluginManager.kt`
+- `app/src/main/java/com/lagradost/cloudstream3/plugins/RepositoryManager.kt`
+- `library/src/commonMain/kotlin/com/lagradost/cloudstream3/MainAPI.kt`
+
+The upstream plugin manager uses Android `PathClassLoader`, reads plugin manifests, loads plugin classes, and registers `MainAPI` and extractor implementations. `BasePlugin` depends on CloudStream's provider registry, extractor registry, logging and API classes. The repository manager and plugin manager also rely on CloudStream application preferences, app context, UI callbacks, and internal utility classes.
+
+## Compatibility findings
+
+UNIQUE PLAYER currently uses:
+- AGP 8.7.3 / Kotlin 2.0.21
+- compile SDK 35 / target SDK 35 / min SDK 23
+- Media3 1.5.1
+
+CloudStream 4.8.0 uses:
+- AGP 9.1.1 / Kotlin 2.3.20
+- compile SDK 36 / target SDK 36 / min SDK 23
+- Media3 1.9.3
+- a Kotlin Multiplatform `:library` module plus a large Android `:app` module
+
+The upstream `:library` module is not a self-contained plugin-runtime artifact. It depends on Jackson, Jsoup, Kotlin coroutines/date-time/serialization, Ktor HTTP, NiceHttp, Rhino, TMDB, cryptography and additional JVM/Android APIs. The plugin loader itself is in the upstream Android app module and references many CloudStream-specific app classes and globals.
+
+Consequently, adding only the upstream library dependency or copying only `PluginManager.kt` cannot provide a functional and safe extension runtime. A runtime port must include a deliberately selected compatibility layer and the complete provider API surface required by real extensions.
+
+## Required implementation phases
+
+1. **Provider API compatibility layer**
+   - Port the exact v4.8.0 extension-facing API types and annotations.
+   - Preserve package names and binary signatures expected by provider packages.
+   - Add required networking, parsing, serialization, JavaScript and utility dependencies with explicit Android 6+ compatibility checks.
+   - Keep UNIQUE PLAYER's application ID, launcher Activity and existing Media3 player.
+
+2. **Isolated extension manager**
+   - Implement repository metadata refresh, provider package download, checksum/size validation, local storage, install/update/uninstall and persistent state.
+   - Load provider code only after package validation and with a defined trust boundary.
+   - Handle classloader lifecycle, provider registration, unload and app restart safely.
+   - Do not import CloudStream's app updater or create a second application/task.
+
+3. **Provider-to-player bridge**
+   - Invoke provider search and catalog APIs.
+   - Resolve selected media to playable stream URLs and headers.
+   - Hand the resolved source to UNIQUE PLAYER's existing ExoPlayer/Media3 playback path.
+   - Keep subtitles, speed, volume, fullscreen and mini-player behavior in the existing player.
+
+4. **Verification**
+   - Compile debug and release variants.
+   - Test repository parsing and malicious/invalid package rejection.
+   - Test at least one real provider install, provider search, stream resolution and playback.
+   - Verify one launcher icon and one Recent Apps task.
+   - Verify the existing UNIQUE PLAYER updater and catalog workflow remain intact.
+
+## Release and licensing gates
+
+- Do not replace or rebuild any protected existing APK while implementing this work.
+- Do not trigger a release build until the intended signing configuration is available and authorized.
+- CloudStream is GPL-3.0. Before distributing a binary containing copied or derived CloudStream runtime code, review and satisfy the applicable source, license and notice obligations.
+
+## Status
+
+This document records a source-level compatibility assessment and implementation plan. It is not evidence of a compiled runtime, installed extension, successful provider playback, or device testing.
