@@ -17,7 +17,7 @@ class Overlay(unittest.TestCase):
    put(p,"stream-player/app/src/main/res/layout/activity_main.xml",'<LinearLayout>  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"/></LinearLayout>')
    put(p,"stream-player/app/src/main/res/xml/file_paths.xml",'<paths/>')
    put(p,"stream-player/app/src/main/AndroidManifest.xml",f'<manifest xmlns:android="{A}"><application><activity android:name=".MainActivity" android:supportsPictureInPicture="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter></activity></application></manifest>')
-   put(p,"cloudstream-app-patch/app/src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt",'import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled\ncontext?.isAppInstalled("com.manutech.universalstreamplayer") != false\nsetPackage("com.manutech.universalstreamplayer")')
+   put(p,"integration/patch/UniversalPlayerAction.kt",'import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled\ncontext?.isAppInstalled("com.manutech.universalstreamplayer") != false\nsetPackage("com.manutech.universalstreamplayer")')
    x=subprocess.run([sys.executable,str(SCRIPT),"--cloudstream",str(c),"--player-source",str(p)],capture_output=True,text=True)
    self.assertEqual(x.returncode,0,x.stdout+x.stderr)
    m=(c/"app/src/main/AndroidManifest.xml").read_text()
