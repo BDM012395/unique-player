@@ -9,7 +9,7 @@ class Overlay(unittest.TestCase):
   with tempfile.TemporaryDirectory() as d:
    r=Path(d); c=r/"cs"; p=r/"player"
    put(c,"settings.gradle.kts",'include(":app", ":library", ":docs")')
-   put(c,"app/build.gradle.kts",'applicationId = "com.lagradost.cloudstream3"\ndependencies {\n}')
+   put(c,"app/build.gradle.kts",'applicationId = "com.lagradost.cloudstream3"\nversionCode = libs.versions.versionCode.get().toInt()\nversionName = libs.versions.versionName.get()\ndependencies {\n}')
    put(c,"app/src/main/AndroidManifest.xml",f'<manifest xmlns:android="{A}"><uses-permission android:name="android.permission.INTERNET"/><application android:usesCleartextTraffic="true"><activity android:name=".ui.account.AccountSelectActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter></activity></application></manifest>')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\n        // Always Ask option\n        AlwaysAskAction(),')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",'class AccountSelectActivity')
