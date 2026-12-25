@@ -182,7 +182,7 @@ dependencies {
         ).toList()
 
         val versionRegex = Regex("""(.*?((\d+)\.(\d+)\.(\d+)\.apk)""")
-        val versionRegexLocal = Regex("""(.*?((\\d+)\\.(\\d+)\\.(\\d+)).*)""")
+        val versionRegexLocal = Regex("""(.*?((\d+)\.(\d+)\.(\d+)).*)""")
         fun versionCode(value: String): Long? = versionRegex.find(value)?.groupValues?.let {
             it[3].toLong() * 100_000_000L + it[4].toLong() * 10_000L + it[5].toLong()
         }
