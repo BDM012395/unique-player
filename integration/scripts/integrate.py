@@ -169,6 +169,87 @@ dependencies {
     click=once(click,'        // Always Ask option\n        AlwaysAskAction(),',
       '        UniversalPlayerAction(),\n        // Always Ask option\n        AlwaysAskAction(),',"Playback action registration")
     cp.write_text(click)
-    print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section.")
+
+    # Make CloudStream search observable: show progress, empty results and failures.
+    search_layouts = [
+      app/"src/main/res/layout/fragment_search.xml",
+      app/"src/main/res/layout/fragment_search_tv.xml",
+    ]
+    status_view = '''    <TextView
+        android:id="@+id/search_status"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_margin="12dp"
+        android:gravity="center"
+        android:padding="12dp"
+        android:textColor="?attr/textColor"
+        android:visibility="gone" />
+'''
+    for search_layout in search_layouts:
+      layout_text = search_layout.read_text()
+      anchor_layout = '    <com.lagradost.cloudstream3.ui.AutofitRecyclerView'
+      layout_text = once(layout_text, anchor_layout, status_view + anchor_layout,
+                         "Search status view " + search_layout.name)
+      search_layout.write_text(layout_text)
+
+    search_fragment = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchFragment.kt"
+    search_code = search_fragment.read_text()
+    old_observer = '''                is Resource.Success -> {
+                    it.value.let { data ->
+                        val list = data.list
+                        if (list.isNotEmpty()) {
+                            (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(
+                                list
+                            )
+                        }
+                    }
+                    searchExitIcon?.alpha = 1f
+                    binding.searchLoadingBar.alpha = 0f
+                }
+
+                is Resource.Failure -> {
+                    // Toast.makeText(activity, "Server error", Toast.LENGTH_LONG).show()
+                    searchExitIcon?.alpha = 1f
+                    binding.searchLoadingBar.alpha = 0f
+                }
+
+                is Resource.Loading -> {
+                    searchExitIcon?.alpha = 0f
+                    binding.searchLoadingBar.alpha = 1f
+                }'''
+    new_observer = '''                is Resource.Success -> {
+                    val list = it.value.list
+                    (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(list)
+                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
+                    status.text = if (list.isEmpty()) "No results found. Check enabled providers or try another title." else ""
+                    status.isVisible = list.isEmpty()
+                    searchExitIcon?.alpha = 1f
+                    binding.searchLoadingBar.alpha = 0f
+                }
+
+                is Resource.Failure -> {
+                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
+                    status.text = "Search failed. Check your connection and enabled providers."
+                    status.isVisible = true
+                    (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(emptyList())
+                    searchExitIcon?.alpha = 1f
+                    binding.searchLoadingBar.alpha = 0f
+                }
+
+                is Resource.Loading -> {
+                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
+                    status.text = "Searching providers…"
+                    status.isVisible = true
+                    searchExitIcon?.alpha = 0f
+                    binding.searchLoadingBar.alpha = 1f
+                }'''
+    search_code = once(search_code, old_observer, new_observer, "Search status observer")
+    search_code = once(search_code,
+      '                val showHistory = newText.isBlank()',
+      '                binding.searchRoot.findViewById<TextView>(R.id.search_status).isVisible = false\n                val showHistory = newText.isBlank()',
+      "Hide search status while editing query")
+    search_fragment.write_text(search_code)
+
+    print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; search feedback enabled.")
 
 if __name__=="__main__": main()
