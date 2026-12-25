@@ -128,7 +128,7 @@ dependencies {
     gp.write_text(g)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
-    patch=src/"cloudstream-app-patch/app/src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt"
+    patch=src/"integration/patch/UniversalPlayerAction.kt"
     if not patch.is_file(): raise SystemExit("UniversalPlayerAction patch missing")
     action=patch.read_text()
     action=action.replace('import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled\n','')
