@@ -283,6 +283,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun handleIncomingVideoIntent(incoming: android.content.Intent?) {
         if (incoming == null) return
+        isCloudStreamPlayback = incoming.getBooleanExtra("cloudstream_return_on_back", false)
         // Invalidate any slower MPD inspection started for a previous incoming intent.
         synchronized(this) { playbackRequestGeneration++ }
 
@@ -3187,6 +3188,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var isExternalPlayerOnly = false
+    // CloudStream playback must leave the embedded player on the first Back press.
+    private var isCloudStreamPlayback = false
 
     private fun setPlayerOnlyVisible(visible: Boolean) {
         isExternalPlayerOnly = visible
@@ -3311,6 +3314,15 @@ class MainActivity : AppCompatActivity() {
     override fun onBackPressed() {
         when {
             isFullscreen -> exitFullscreen()
+            isCloudStreamPlayback -> {
+                player?.let { exo ->
+                    exo.playWhenReady = false
+                    exo.stop()
+                    exo.clearMediaItems()
+                }
+                isCloudStreamPlayback = false
+                finish()
+            }
             // Handle the external link before the IPTV screen. When an external
             // stream is opened over IPTV, the IPTV screen is still attached;
             // closing it here used to discard the user's channel list view.
