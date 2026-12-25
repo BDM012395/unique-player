@@ -243,8 +243,8 @@ dependencies {
     # enabled provider matching the user's preferred media types. This avoids a
     # saved single-provider filter hiding the other installed providers.
     search_code = once(search_code,
-      '            providersActive = notFilteredBySelectedTypes.filter { (_, types) ->\\n                    types?.any { selectedSearchTypes.contains(it) } == true\\n                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()',
-      '            providersActive = notFilteredBySelectedTypes.map { it.first }.toSet()',
+      '            val notFilteredBySelectedTypes = selectedApis.filter { name ->',
+      '            val notFilteredBySelectedTypes = settings.toList().filter { name ->',
       "Search all enabled providers")
     search_code = once(search_code,
       '        val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true',
