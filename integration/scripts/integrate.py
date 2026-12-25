@@ -145,8 +145,8 @@ dependencies {
     settings.write_text(s)
     gp=app/"build.gradle.kts"; g=gp.read_text()
     g=once(g,'applicationId = "com.lagradost.cloudstream3"',f'applicationId = "{APP_ID}"',"Preserve UNIQUE PLAYER package identity")
-    g=once(g,'versionCode = libs.versions.versionCode.get().toInt()','versionCode = 130',"Preserve in-place upgrade version")
-    g=once(g,'versionName = libs.versions.versionName.get()','versionName = "1.10.90"',"Preserve UNIQUE PLAYER version")
+    g=once(g,'versionCode = libs.versions.versionCode.get().toInt()','versionCode = 131',"Preserve in-place upgrade version")
+    g=once(g,'versionName = libs.versions.versionName.get()','versionName = "1.10.91"',"Preserve UNIQUE PLAYER version")
     g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
     gp.write_text(g)
 
@@ -238,6 +238,61 @@ dependencies {
       '                binding.searchRoot.findViewById<TextView>(R.id.search_status).isVisible = false\n                val showHistory = newText.isBlank()',
       "Hide search status while editing query")
     search_fragment.write_text(search_code)
+
+    # Provider calls run concurrently, but the previous SearchViewModel mutated a
+    # regular MutableMap from each worker. Collect responses first, then merge on
+    # the parent coroutine to prevent provider sections disappearing under load.
+    search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
+    vm_code = search_vm.read_text()
+    old_block = """                repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }.amap { a -> // Parallel
+                    val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    if (currentSearchIndex != currentIndex) return@amap
+                    if (search is Resource.Success) {
+                        val searchValue = search.value
+                        expandableSearches[a.name] =
+                            ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                    }
+
+                    _currentSearch.postValue(expandableSearches)
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext // this should prevent rewrite of existing data bug
+
+                _currentSearch.postValue(expandableSearches)
+                val list = bundleSearch(expandableSearches)
+
+                _searchResponse.postValue(Resource.Success(list))"""
+    new_block = """                val activeRepos = repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }
+                val providerResults = activeRepos.amap { a ->
+                    val result = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    a to result
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+
+                // Shared map is updated only here, never by parallel provider workers.
+                expandableSearches.clear()
+                providerResults.forEach { (provider, result) ->
+                    if (result is Resource.Success) {
+                        val value = result.value
+                        val uniqueItems = value.items.distinctBy { it.url }
+                        if (uniqueItems.isNotEmpty()) {
+                            expandableSearches[provider.name] =
+                                ExpandableSearchList(uniqueItems, 1, value.hasNext)
+                        }
+                    }
+                }
+
+                _currentSearch.postValue(expandableSearches.toMap())
+                val list = bundleSearch(expandableSearches)
+                _searchResponse.postValue(Resource.Success(list))"""
+    if old_block not in vm_code:
+        raise SystemExit("Pinned provider-search implementation changed; refusing unsafe patch")
+    search_vm.write_text(vm_code.replace(old_block, new_block, 1))
 
     print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; search feedback enabled.")
 
