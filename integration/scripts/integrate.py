@@ -264,16 +264,10 @@ dependencies {
     # Search every loaded provider by default. Provider-specific result sections
     # remain individually expandable/selectable in ParentItemAdapter.
     search_code = once(search_code,
-      '''            searchViewModel.searchAndCancel(
-                query = query,
-                providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
+      '''providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
                     types?.any { selectedSearchTypes.contains(it) } == true
-                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()
-            )''',
-      '''            searchViewModel.searchAndCancel(
-                query = query,
-                providersActive = emptySet()
-            )''',
+                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()''',
+      'providersActive = emptySet()',
       "Search all providers by default")
     search_code = once(search_code,
       '        val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true',
