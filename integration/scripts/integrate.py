@@ -247,9 +247,13 @@ dependencies {
     search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
     vm_code = search_vm.read_text()
     if "import android.icu.text.Transliterator" not in vm_code:
-        vm_code = once(vm_code, "package com.lagradost.cloudstream3.ui.search\\n",
-          "package com.lagradost.cloudstream3.ui.search\\n\\nimport android.icu.text.Transliterator\\nimport android.os.Build\\n",
-          "Hindi search transliteration imports")
+        imports = "import android.icu.text.Transliterator\\nimport android.os.Build\\n"
+        package_line = "package com.lagradost.cloudstream3.ui.search\\n"
+        if package_line in vm_code:
+            vm_code = once(vm_code, package_line, package_line + "\\n" + imports,
+                           "Hindi search transliteration imports")
+        else:
+            vm_code = imports + vm_code
     old_block = """                repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }.amap { a -> // Parallel
