@@ -10,7 +10,6 @@ import com.lagradost.cloudstream3.utils.DrmExtractorLink
 import com.lagradost.cloudstream3.utils.CLEARKEY_DRM_UUID
 import com.lagradost.cloudstream3.utils.PLAYREADY_DRM_UUID
 import com.lagradost.cloudstream3.utils.WIDEVINE_DRM_UUID
-import com.lagradost.cloudstream3.utils.AppContextUtils.isAppInstalled
 import com.lagradost.cloudstream3.utils.ExtractorLinkType
 import com.lagradost.cloudstream3.utils.UiText
 import com.lagradost.cloudstream3.utils.txt
@@ -28,7 +27,7 @@ class UniversalPlayerAction : VideoClickAction() {
     override val sourceTypes: Set<ExtractorLinkType> = ExtractorLinkType.entries.toSet()
 
     override fun shouldShow(context: Context?, video: ResultEpisode?): Boolean =
-        context?.isAppInstalled("com.manutech.universalstreamplayer") != false
+        context != null
 
     override suspend fun runAction(
         context: Context?,
@@ -59,7 +58,7 @@ class UniversalPlayerAction : VideoClickAction() {
         }
 
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setPackage("com.manutech.universalstreamplayer")
+            setClass(context, com.manutech.universalstreamplayer.MainActivity::class.java)
             setDataAndType(Uri.parse(selectedLink.url), mime)
             putExtra("media_headers", headersJson.toString())
             putExtra("media_mime", mime)
