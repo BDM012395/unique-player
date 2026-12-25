@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 132
-APP_VERSION_NAME = "1.10.92"
+APP_VERSION_CODE = 133
+APP_VERSION_NAME = "1.10.93"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
@@ -27,6 +27,8 @@ def main():
       app/"src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt",
       player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
       player/"src/main/res/layout/activity_main.xml",
       player/"src/main/res/xml/file_paths.xml"]
@@ -143,6 +145,12 @@ dependencies {
     mp.write_text(ET.tostring(root,encoding="unicode"),encoding="utf-8")
 
     settings=cs/"settings.gradle.kts"; s=settings.read_text()
+    # Resolve Android Gradle plugins directly to the AGP implementation module.
+    # This avoids relying on the plugin marker artifact when the Google Maven
+    # marker lookup is unavailable in a CI runner.
+    s=once(s,"pluginManagement {\n    repositories {",
+      "pluginManagement {\n    resolutionStrategy {\n        eachPlugin {\n            if (requested.id.id.startsWith(\"com.android.\")) {\n                useModule(\"com.android.tools.build:gradle:${requested.version}\")\n            }\n        }\n    }\n    repositories {",
+      "Android Gradle plugin resolution")
     s=once(s,'include(":app", ":library", ":docs")','include(":app", ":library", ":docs", ":universal-player")',"Gradle module registration")
     settings.write_text(s)
     gp=app/"build.gradle.kts"; g=gp.read_text()
@@ -151,6 +159,20 @@ dependencies {
     g=once(g,'versionName = libs.versions.versionName.get()',f'versionName = "{APP_VERSION_NAME}"',"Preserve UNIQUE PLAYER version")
     g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
     gp.write_text(g)
+
+    # Route CloudStream's in-app updater to UNIQUE PLAYER's own GitHub releases.
+    # Keep the existing update UI/downloader, but make it discover our signed APK.
+    updater = app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt"
+    updater_code = updater.read_text()
+    updater_code = once(updater_code,
+      'private const val GITHUB_USER_NAME = "recloudstream"',
+      'private const val GITHUB_USER_NAME = "BDM012395"',
+      "Route in-app update owner to UNIQUE PLAYER")
+    updater_code = once(updater_code,
+      'private const val GITHUB_REPO = "cloudstream"',
+      'private const val GITHUB_REPO = "unique-player"',
+      "Route in-app update repository to UNIQUE PLAYER")
+    updater.write_text(updater_code)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
     patch=src/"integration/patch/UniversalPlayerAction.kt"
@@ -252,10 +274,61 @@ dependencies {
       "Always show provider result sections")
     search_fragment.write_text(search_code)
 
-    # Search providers concurrently, but merge results on the parent coroutine.
-    # Keep CloudStream's upstream SearchViewModel untouched. Search providers
-    # receive the user's exact query through the official APIRepository pipeline.
+    # CloudStream's upstream implementation mutates a regular MutableMap from
+    # parallel provider coroutines. That can race, lose provider sections, or
+    # fail while the UI observes the same map. Gather results first, then merge
+    # them serially on the parent coroutine.
+    search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
+    vm_code = search_vm.read_text()
+    old_block = """                repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }.amap { a -> // Parallel
+                    val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    if (currentSearchIndex != currentIndex) return@amap
+                    if (search is Resource.Success) {
+                        val searchValue = search.value
+                        expandableSearches[a.name] =
+                            ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                    }
 
-    print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; search feedback enabled.")
+                    _currentSearch.postValue(expandableSearches)
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext // this should prevent rewrite of existing data bug
+
+                _currentSearch.postValue(expandableSearches)
+                val list = bundleSearch(expandableSearches)
+
+                _searchResponse.postValue(Resource.Success(list))"""
+    new_block = """                val activeRepos = repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }
+                val providerResults = activeRepos.amap { a ->
+                    val result = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    a to result
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+
+                // Shared map is updated only here, never by parallel provider workers.
+                expandableSearches.clear()
+                providerResults.forEach { (provider, result) ->
+                    if (result is Resource.Success) {
+                        val value = result.value
+                        val uniqueItems = value.items.distinctBy { it.url }
+                        if (uniqueItems.isNotEmpty()) {
+                            expandableSearches[provider.name] =
+                                ExpandableSearchList(uniqueItems, 1, value.hasNext)
+                        }
+                    }
+                }
+
+                _currentSearch.postValue(expandableSearches.toMap())
+                val list = bundleSearch(expandableSearches)
+                _searchResponse.postValue(Resource.Success(list))"""
+    vm_code = once(vm_code, old_block, new_block, "Concurrent provider search aggregation")
+    search_vm.write_text(vm_code)
+
+    print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; provider search aggregation made thread-safe.")
 
 if __name__=="__main__": main()

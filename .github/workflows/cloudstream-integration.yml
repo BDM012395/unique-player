@@ -1,6 +1,9 @@
 name: UNIQUE PLAYER + CloudStream integration validation
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [feature/cloudstream-separate-section]
+    paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
   push:
     branches: [feature/cloudstream-separate-section]
     paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
@@ -37,12 +40,14 @@ jobs:
           chmod +x ./gradlew
           ./gradlew --no-daemon :app:compileStableDebugKotlin :app:assembleStableDebug
       - name: Decode existing UNIQUE PLAYER signing key
+        if: github.event_name == 'push'
         env:
           KEYSTORE_B64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
         run: |
           test -n "$KEYSTORE_B64"
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/unique-player.jks"
       - name: Sign and verify installable APK
+        if: github.event_name == 'push'
         env:
           STORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
           KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
@@ -50,21 +55,31 @@ jobs:
         run: |
           APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
           test -s "$APK"
-          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-1.10.92.apk"
+          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-1.10.93.apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/unique-player.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$OUT" "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$OUT"
           sha256sum "$OUT"
       - name: Publish CloudStream update release
+        if: github.event_name == 'push'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: cloudstream-v1.10.92
-          name: UNIQUE PLAYER CloudStream v1.10.92
-          body: Signed UNIQUE PLAYER v1.10.92 update with integrated CloudStream runtime and corrected release version metadata.
-          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.92.apk
+          tag_name: cloudstream-v1.10.93
+          name: UNIQUE PLAYER CloudStream v1.10.93
+          body: Signed UNIQUE PLAYER v1.10.93 update with integrated CloudStream runtime and corrected release version metadata.
+          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.93.apk
           fail_on_unmatched_files: true
       - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
         with:
           name: UNIQUE-PLAYER-CLOUDSTREAM-SIGNED-APK
-          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.92.apk
+          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.93.apk
           if-no-files-found: error
           retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'pull_request'
+        with:
+          name: UNIQUE-PLAYER-CLOUDSTREAM-PR-DEBUG-APK
+          path: cloudstream/app/build/outputs/apk/stable/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
