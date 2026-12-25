@@ -29,7 +29,8 @@ class RepositoryManagerDialog(private val context: Context) {
     private data class Provider(
         val name: String, val description: String, val language: String,
         val types: String, val version: String, val repository: String,
-        val downloadUrl: String, val state: Int
+        val downloadUrl: String, val state: Int, val internalName: String,
+        val fileSize: Long, val fileHash: String
     )
 
     fun show() {
@@ -145,7 +146,10 @@ class RepositoryManagerDialog(private val context: Context) {
                                 item.optString("version", "—"),
                                 name,
                                 providerUrl,
-                                item.optInt("status", 0)
+                                item.optInt("status", 0),
+                                item.optString("internalName", item.optString("name", "provider")),
+                                item.optLong("fileSize", -1L),
+                                item.optString("fileHash", "")
                             ))
                         }
                     }
@@ -180,7 +184,9 @@ class RepositoryManagerDialog(private val context: Context) {
                         found.add(Provider(item.optString("name", item.optString("internalName", "Unknown")),
                             item.optString("description", ""), item.optString("language", "—"),
                             item.optJSONArray("tvTypes")?.join(", ") ?: "—", item.optString("version", "—"),
-                            name, providerUrl, item.optInt("status", 0)))
+                            name, providerUrl, item.optInt("status", 0),
+                            item.optString("internalName", item.optString("name", "provider")),
+                            item.optLong("fileSize", -1L), item.optString("fileHash", "")))
                     }
                 }
                 providers.removeAll { it.repository == name }
@@ -290,6 +296,15 @@ class RepositoryManagerDialog(private val context: Context) {
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
+            val packageKey = provider.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+            val stagedFile = java.io.File(context.filesDir, "provider_packages/$packageKey.cs3")
+            val packageButton = Button(context).apply {
+                text = if (stagedFile.exists()) "PACKAGE DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
+                isEnabled = provider.state != 0 && provider.fileSize in 1..MAX_PLUGIN_BYTES &&
+                    provider.fileHash.startsWith("sha256-", true) && !stagedFile.exists()
+                setOnClickListener { downloadVerifiedPackage(provider, stagedFile) }
+            }
+            card.addView(packageButton)
             providerList.addView(card)
         }
         if (providers.isEmpty()) providerList.addView(TextView(context).apply {
@@ -298,6 +313,64 @@ class RepositoryManagerDialog(private val context: Context) {
         })
     }
 
+    /**
+     * Stages a provider package only after HTTPS, declared-size and SHA-256 verification.
+     * This does NOT load or execute the downloaded code; runtime integration is a separate phase.
+     */
+    private fun downloadVerifiedPackage(provider: Provider, destination: java.io.File) {
+        if (provider.state == 0) { status.text = "This provider is disabled by its repository."; return }
+        if (provider.fileSize !in 1..MAX_PLUGIN_BYTES ||
+            !provider.fileHash.matches(Regex("(?i)^sha256-[0-9a-f]{64}$"))) {
+            status.text = "Download blocked: repository did not provide a valid size and SHA-256."
+            return
+        }
+        status.text = "Downloading and verifying ${provider.name}…"
+        executor.execute {
+            val temp = java.io.File(destination.parentFile, destination.name + ".part")
+            try {
+                validateHttpsUrl(provider.downloadUrl)
+                destination.parentFile?.mkdirs()
+                val connection = URL(provider.downloadUrl).openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+                connection.instanceFollowRedirects = false
+                connection.requestMethod = "GET"
+                connection.setRequestProperty("User-Agent", "UNIQUE-PLAYER")
+                try {
+                    val code = connection.responseCode
+                    require(code in 200..299) { if (code in 300..399) "Package redirect blocked" else "Package HTTP $code" }
+                    require(connection.contentLengthLong == provider.fileSize) { "Package size does not match repository metadata" }
+                    val digest = java.security.MessageDigest.getInstance("SHA-256")
+                    var total = 0L
+                    connection.inputStream.use { input ->
+                        temp.outputStream().buffered().use { output ->
+                            val buffer = ByteArray(16384)
+                            while (true) {
+                                val count = input.read(buffer)
+                                if (count < 0) break
+                                total += count
+                                require(total <= MAX_PLUGIN_BYTES && total <= provider.fileSize) { "Package exceeds allowed size" }
+                                digest.update(buffer, 0, count)
+                                output.write(buffer, 0, count)
+                            }
+                        }
+                    }
+                    require(total == provider.fileSize) { "Downloaded package is incomplete" }
+                    val actualHash = "sha256-" + digest.digest().joinToString("") { "%02x".format(it) }
+                    require(actualHash.equals(provider.fileHash, ignoreCase = true)) { "SHA-256 verification failed" }
+                    if (destination.exists()) destination.delete()
+                    require(temp.renameTo(destination)) { "Could not save verified package" }
+                    runOn {
+                        status.text = "${provider.name}: package downloaded and verified. Runtime is not enabled yet."
+                        renderProviders()
+                    }
+                } finally { connection.disconnect() }
+            } catch (e: Exception) {
+                temp.delete()
+                runOn { status.text = "${provider.name}: download rejected — ${e.message ?: "verification error"}" }
+            }
+        }
+    }
     private fun runOn(action: () -> Unit) {
         (context as? android.app.Activity)?.runOnUiThread {
             if (::dialog.isInitialized && dialog.isShowing) action()
@@ -306,5 +379,6 @@ class RepositoryManagerDialog(private val context: Context) {
 
     companion object {
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
+        private const val MAX_PLUGIN_BYTES = 50L * 1024L * 1024L
     }
 }
