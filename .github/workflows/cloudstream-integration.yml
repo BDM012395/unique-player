@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/cloudstream-separate-section]
-    paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
+    paths: ['integration/**','stream-player/**','.github/workflows/cloudstream-integration.yml']
 permissions:
   contents: write
 jobs:
@@ -50,22 +50,22 @@ jobs:
         run: |
           APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
           test -s "$APK"
-          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-1.10.86.apk"
+          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-1.10.87.apk"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/unique-player.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$OUT" "$APK"
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$OUT"
           sha256sum "$OUT"
       - name: Publish CloudStream update release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: cloudstream-v1.10.86
-          name: UNIQUE PLAYER CloudStream v1.10.86
+          tag_name: cloudstream-v1.10.87
+          name: UNIQUE PLAYER CloudStream v1.10.87
           body: Signed UNIQUE PLAYER update with integrated CloudStream runtime and dedicated update channel.
-          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.86.apk
+          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.87.apk
           fail_on_unmatched_files: true
       - uses: actions/upload-artifact@v4
         with:
           name: UNIQUE-PLAYER-CLOUDSTREAM-SIGNED-APK
-          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.86.apk
+          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.87.apk
           if-no-files-found: error
           retention-days: 14
 
