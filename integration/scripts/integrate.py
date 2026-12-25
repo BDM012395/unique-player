@@ -63,7 +63,7 @@ def main():
     # A unique FileProvider avoids collision with CloudStream's provider.
     (mod/"src/main/java/com/manutech/universalstreamplayer/UniversalPlayerFileProvider.kt").write_text(
       "package com.manutech.universalstreamplayer\nclass UniversalPlayerFileProvider : androidx.core.content.FileProvider()\n")
-    (mod/"build.gradle.kts").write_text("""plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") version "2.3.20" }
+    (mod/"build.gradle.kts").write_text("""plugins { id("com.android.library"); id("org.jetbrains.kotlin.android") }
 android {
  namespace = "com.manutech.universalstreamplayer"
  compileSdk = 36
