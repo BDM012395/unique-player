@@ -78,7 +78,7 @@ class Overlay(unittest.TestCase):
    self.assertIn('val isAdvancedSearch = true',generated)
    self.assertIn('SearchViewModel.kt',generated)
    self.assertIn('Concurrent provider search aggregation',generated)
-   self.assertIn('APP_VERSION_NAME = "1.10.94"',SCRIPT.read_text())
+   self.assertIn('APP_VERSION_NAME = "1.10.95"',SCRIPT.read_text())
    workflow=(SCRIPT.parents[2]/".github/workflows/cloudstream-integration.yml").read_text()
    self.assertIn("build/v1.10.94-search-fix",workflow)
    self.assertIn("UNIQUE-PLAYER-CLOUDSTREAM-1.10.94-SEARCH-FIX.apk",workflow)
