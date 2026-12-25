@@ -1,6 +1,9 @@
 name: UNIQUE PLAYER + CloudStream integration validation
 on:
   workflow_dispatch:
+  push:
+    branches: [feature/cloudstream-separate-section]
+    paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
 permissions:
   contents: write
 jobs:
