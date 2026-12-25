@@ -5,7 +5,7 @@ on:
     branches: [feature/cloudstream-separate-section]
     paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
   push:
-    branches: [build/v1.10.95-search-fix]
+    branches: [build/v1.10.94-search-fix]
     paths: ['integration/**','.github/workflows/cloudstream-integration.yml']
 permissions:
   contents: write
