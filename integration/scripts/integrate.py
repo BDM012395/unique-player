@@ -6,7 +6,7 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 134
+APP_VERSION_CODE = 135
 APP_VERSION_NAME = "1.10.94"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
@@ -275,13 +275,12 @@ dependencies {
       "Always show provider result sections")
     search_fragment.write_text(search_code)
 
-    # CloudStream's upstream implementation mutates a regular MutableMap from
-    # parallel provider coroutines. That can race, lose provider sections, or
-    # fail while the UI observes the same map. Gather results first, then merge
-    # them serially on the parent coroutine.
+    # Publish each provider's results as soon as it completes. Keep requests concurrent,
+    # while serializing shared-map updates and posting immutable snapshots to the UI.
     search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
     vm_code = search_vm.read_text()
-    old_block = """                repos.filter { a ->
+
+    upstream_block = """                repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }.amap { a -> // Parallel
                     val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
@@ -301,7 +300,7 @@ dependencies {
                 val list = bundleSearch(expandableSearches)
 
                 _searchResponse.postValue(Resource.Success(list))"""
-    new_block = """                val activeRepos = repos.filter { a ->
+    intermediate_block = """                val activeRepos = repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }
                 val providerResults = activeRepos.amap { a ->
@@ -327,7 +326,64 @@ dependencies {
                 _currentSearch.postValue(expandableSearches.toMap())
                 val list = bundleSearch(expandableSearches)
                 _searchResponse.postValue(Resource.Success(list))"""
-    vm_code = once(vm_code, old_block, new_block, "Concurrent provider search aggregation")
+    vm_code = once(vm_code, upstream_block, intermediate_block, "Concurrent provider search aggregation")
+    old_block = """                val activeRepos = repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }
+                val providerResults = activeRepos.amap { a ->
+                    val result = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    a to result
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+
+                // Shared map is updated only here, never by parallel provider workers.
+                expandableSearches.clear()
+                providerResults.forEach { (provider, result) ->
+                    if (result is Resource.Success) {
+                        val value = result.value
+                        val uniqueItems = value.items.distinctBy { it.url }
+                        if (uniqueItems.isNotEmpty()) {
+                            expandableSearches[provider.name] =
+                                ExpandableSearchList(uniqueItems, 1, value.hasNext)
+                        }
+                    }
+                }
+
+                _currentSearch.postValue(expandableSearches.toMap())
+                val list = bundleSearch(expandableSearches)
+                _searchResponse.postValue(Resource.Success(list))"""
+    new_block = """                val activeRepos = repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }
+
+                val resultsLock = Any()
+                kotlinx.coroutines.coroutineScope {
+                    activeRepos.forEach { provider ->
+                        launch {
+                            val result = if (isQuickSearch) provider.quickSearch(query) else provider.search(query, 1)
+                            if (currentSearchIndex != currentIndex) return@launch
+
+                            val snapshot = synchronized(resultsLock) {
+                                if (result is Resource.Success) {
+                                    val value = result.value
+                                    val uniqueItems = value.items.distinctBy { it.url }
+                                    if (uniqueItems.isNotEmpty()) {
+                                        expandableSearches[provider.name] =
+                                            ExpandableSearchList(uniqueItems, 1, value.hasNext)
+                                    }
+                                }
+                                expandableSearches.toMap()
+                            }
+                            _currentSearch.postValue(snapshot)
+                        }
+                    }
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+                val list = synchronized(resultsLock) { bundleSearch(expandableSearches) }
+                _searchResponse.postValue(Resource.Success(list))"""
+    vm_code = once(vm_code, old_block, new_block, "Incremental provider search publishing")
     search_vm.write_text(vm_code)
 
     print("CloudStream runtime embedded; UNIQUE PLAYER launcher retained; CloudStream opened as a separate section; provider search aggregation made thread-safe.")
