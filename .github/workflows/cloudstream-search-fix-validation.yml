@@ -1,0 +1,64 @@
+name: CloudStream Search Fix - Validate and Build APK
+on:
+  push:
+    branches: [fix/cloudstream-search-aggregation]
+    paths:
+      - 'integration/**'
+      - '.github/workflows/cloudstream-search-fix-validation.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: unique-player
+      - uses: actions/checkout@v4
+        with:
+          repository: recloudstream/cloudstream
+          ref: 3796406e636356f556c16e04e1da4e37d6a19038
+          path: cloudstream
+      - name: Python overlay regression tests
+        run: |
+          python3 -m py_compile unique-player/integration/scripts/integrate.py unique-player/integration/tests/test_integrate.py
+          python3 -m unittest discover -s unique-player/integration/tests -v
+      - name: Apply integration overlay
+        run: |
+          python3 unique-player/integration/scripts/integrate.py --cloudstream "$GITHUB_WORKSPACE/cloudstream" --player-source "$GITHUB_WORKSPACE/unique-player"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-36 build-tools;36.0.0'
+      - uses: gradle/actions/setup-gradle@v5
+      - name: Compile complete app
+        working-directory: cloudstream
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon :app:compileStableDebugKotlin :app:assembleStableDebug
+      - name: Sign and verify test APK
+        env:
+          KEYSTORE_B64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
+        run: |
+          test -n "$KEYSTORE_B64"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/unique-player.jks"
+          APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
+          test -s "$APK"
+          OUT="$GITHUB_WORKSPACE/UNIQUE-PLAYER-CLOUDSTREAM-SEARCH-FIX.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" sign --ks "$RUNNER_TEMP/unique-player.jks" --ks-key-alias "$KEY_ALIAS" --ks-pass env:STORE_PASSWORD --key-pass env:KEY_PASSWORD --out "$OUT" "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$OUT"
+          sha256sum "$OUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UNIQUE-PLAYER-CLOUDSTREAM-SEARCH-FIX
+          path: UNIQUE-PLAYER-CLOUDSTREAM-SEARCH-FIX.apk
+          if-no-files-found: error
+          retention-days: 14
