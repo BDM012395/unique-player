@@ -53,6 +53,12 @@ Inspection of the official `MainAPI.kt` confirms that a usable host must support
 
 The returned model and callback types (including search/home-page/load responses, `ExtractorLink`, and `SubtitleFile`) are part of the binary/source compatibility contract. The link bridge must preserve URL, headers, referer, quality, MIME/stream type and subtitle data where provided, rather than passing only a bare URL to Media3. Extractor implementations and provider-specific HTTP helpers are additional dependencies. These signatures were identified from upstream source; no compatible implementation has yet been added to UNIQUE PLAYER.
 
+## First host playback handoff added
+
+UNIQUE PLAYER now has a small host-side handoff contract in `ProviderResolvedStream.kt` and a public `MainActivity.playResolvedProviderStream(...)` entry point. The request carries a resolved HTTP(S) URL, provider-supplied request headers, optional MIME type and title. It rejects non-HTTP(S) URLs and header names/values containing CR/LF, then dispatches on the UI thread into the existing `play(...)` / Media3 path. This keeps the existing player as the playback owner and avoids launching a second Activity or player.
+
+This is only the final handoff boundary. It does not implement CloudStream's `MainAPI`, plugin class loading, extractor registry, provider search, `loadLinks`, subtitle callbacks or DRM mapping. A provider adapter must still produce a validated `ProviderResolvedStream` from a real, compatible runtime before this entry point can be used. No provider can currently call it through a working extension runtime.
+
 ## Required implementation phases
 
 1. **Provider API compatibility layer**
