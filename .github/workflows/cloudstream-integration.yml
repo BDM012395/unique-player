@@ -29,13 +29,31 @@ jobs:
         with: {distribution: temurin, java-version: '17'}
       - uses: android-actions/setup-android@v3
       - uses: gradle/actions/setup-gradle@v5
-      - name: Compile complete app
+      - name: Decode existing UNIQUE PLAYER signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_B64"
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/unique-player.jks"
+      - name: Compile and package signed release
         working-directory: cloudstream
+        env:
+          UNIQUE_KEYSTORE_PATH: ${{ runner.temp }}/unique-player.jks
+          UNIQUE_KEYSTORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          UNIQUE_KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          UNIQUE_KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
         run: |
           chmod +x ./gradlew
-          ./gradlew --no-daemon :app:compileStableDebugKotlin :app:assembleStableDebug
-      - name: Verify output
+          ./gradlew --no-daemon :app:compileStableReleaseKotlin :app:assembleStableRelease
+      - name: Verify signed output and checksum
         run: |
-          APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
+          APK=$(find cloudstream/app/build/outputs/apk/stable/release -name '*.apk' -type f | head -n1)
           test -s "$APK"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose "$APK"
           sha256sum "$APK"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: UNIQUE-PLAYER-CLOUDSTREAM-SIGNED-APK
+          path: cloudstream/app/build/outputs/apk/stable/release/*.apk
+          if-no-files-found: error
+          retention-days: 14

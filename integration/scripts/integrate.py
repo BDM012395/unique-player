@@ -72,7 +72,7 @@ android {
  kotlinOptions { jvmTarget = "17" }
 }
 dependencies {
- implementation("androidx.core:core-ktx:1.15.0")
+ implementation("androidx.core:core-ktx:1.15.0")\n implementation("androidx.activity:activity-ktx:1.10.1")
  implementation("androidx.work:work-runtime-ktx:2.10.1")
  implementation("androidx.appcompat:appcompat:1.7.0")
  implementation("com.google.android.material:material:1.12.0")
@@ -124,6 +124,8 @@ dependencies {
     settings.write_text(s)
     gp=app/"build.gradle.kts"; g=gp.read_text()
     g=once(g,'applicationId = "com.lagradost.cloudstream3"',f'applicationId = "{APP_ID}"',"Preserve UNIQUE PLAYER package identity")
+    g=once(g,'versionCode = libs.versions.versionCode.get().toInt()','versionCode = 124',"Preserve in-place upgrade version")
+    g=once(g,'versionName = libs.versions.versionName.get()','versionName = "1.10.84"',"Preserve UNIQUE PLAYER version")
     g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
     gp.write_text(g)
 
