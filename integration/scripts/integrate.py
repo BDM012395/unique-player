@@ -115,7 +115,7 @@ dependencies {
     if not filters: raise SystemExit("No player media/share filters found")
     (mod/"src/main/AndroidManifest.xml").write_text(
       '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>'
-      f'<activity android:name="{PKG}.MainActivity" android:exported="true" android:launchMode="singleTask" '
+      f'<activity android:name="{PKG}.MainActivity" android:exported="true" '
       'android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboardHidden" '
       'android:supportsPictureInPicture="true" android:resizeableActivity="true" android:theme="@style/Theme.UniversalStreamPlayer">'
       '<intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>'
