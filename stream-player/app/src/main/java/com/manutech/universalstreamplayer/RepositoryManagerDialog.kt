@@ -24,6 +24,7 @@ class RepositoryManagerDialog(private val context: Context) {
     private lateinit var status: TextView
     private lateinit var repoList: LinearLayout
     private lateinit var providerList: LinearLayout
+    private lateinit var providerSearch: EditText
     private lateinit var dialog: AlertDialog
 
     private data class Provider(
@@ -54,6 +55,16 @@ class RepositoryManagerDialog(private val context: Context) {
         repoList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         content.addView(repoList)
         content.addView(TextView(context).apply { text = "PROVIDER CATALOG • METADATA ONLY"; textSize = 13f; setTextColor(0xFF21D18B.toInt()) })
+        providerSearch = EditText(context).apply {
+            hint = "Filter providers by name, language or type"
+            setSingleLine(true)
+            addTextChangedListener(object : android.text.TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = renderProviders()
+                override fun afterTextChanged(s: android.text.Editable?) = Unit
+            })
+        }
+        content.addView(providerSearch)
         providerList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
         content.addView(providerList)
         val scroll = ScrollView(context).apply { addView(content) }
@@ -283,7 +294,15 @@ class RepositoryManagerDialog(private val context: Context) {
     private fun renderProviders() {
         if (!::providerList.isInitialized) return
         providerList.removeAllViews()
-        providers.sortedBy { it.name.lowercase() }.forEach { provider ->
+        val query = if (::providerSearch.isInitialized) providerSearch.text.toString().trim().lowercase() else ""
+        providers.asSequence()
+            .filter { provider ->
+                query.isBlank() || listOf(provider.name, provider.description, provider.language,
+                    provider.types, provider.repository, provider.internalName)
+                    .any { it.lowercase().contains(query) }
+            }
+            .sortedBy { it.name.lowercase() }
+            .forEach { provider ->
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(10, 9, 10, 9)
