@@ -2768,6 +2768,31 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Entry point for a future provider adapter after it has resolved a playable
+     * stream. Reuses the existing UNIQUE PLAYER ExoPlayer path and preserves
+     * provider-supplied request headers; it does not load or execute extensions.
+     */
+    fun playResolvedProviderStream(request: ProviderResolvedStream) {
+        runOnUiThread {
+            try {
+                val streamUri = request.validatedUri()
+                stopPreviousPlaybackForIncomingLink()
+                url.setText(streamUri.toString())
+                setPlayerOnlyVisible(true)
+                isExternalPlayerOnly = true
+                play(
+                    uri = streamUri,
+                    mimeOverride = request.mimeType?.takeIf { it.isNotBlank() },
+                    requestHeaders = request.headers,
+                    displayTitle = request.title?.takeIf { it.isNotBlank() }
+                )
+            } catch (e: Exception) {
+                status.text = "Provider stream rejected: ${e.message ?: "invalid stream"}"
+            }
+        }
+    }
+
     private fun play(
         uri: Uri,
         mimeOverride: String?,
