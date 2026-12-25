@@ -279,10 +279,9 @@ dependencies {
     # while serializing shared-map updates and posting immutable snapshots to the UI.
     search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
     vm_code = search_vm.read_text()
-    vm_code = once(vm_code,
+    vm_code = vm_code.replace(
       "import kotlinx.coroutines.Dispatchers\n",
-      "import kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.coroutineScope\n",
-      "Incremental search coroutine import")
+      "import kotlinx.coroutines.Dispatchers\nimport kotlinx.coroutines.coroutineScope\n")
     old_block = """                val activeRepos = repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }
