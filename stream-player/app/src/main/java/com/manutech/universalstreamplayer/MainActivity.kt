@@ -2782,11 +2782,12 @@ class MainActivity : AppCompatActivity() {
                 setPlayerOnlyVisible(true)
                 isExternalPlayerOnly = true
                 val subtitleConfigurations = request.subtitles.map { subtitle ->
-                    MediaItem.SubtitleConfiguration.Builder(subtitle.validatedUri())
-                        .setMimeType(subtitle.resolvedMimeType())
-                        .setLanguage(subtitle.language?.takeIf { it.isNotBlank() })
-                        .setLabel(subtitle.label?.takeIf { it.isNotBlank() } ?: subtitle.language)
-                        .build()
+                    MediaItem.SubtitleConfiguration.Builder(subtitle.validatedUri()).apply {
+                        setMimeType(subtitle.resolvedMimeType())
+                        subtitle.language?.takeIf { it.isNotBlank() }?.let { setLanguage(it) }
+                        (subtitle.label?.takeIf { it.isNotBlank() } ?: subtitle.language)
+                            ?.takeIf { it.isNotBlank() }?.let { setLabel(it) }
+                    }.build()
                 }
                 play(
                     uri = streamUri,
