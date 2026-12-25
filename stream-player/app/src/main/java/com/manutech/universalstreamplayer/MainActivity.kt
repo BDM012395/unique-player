@@ -2829,7 +2829,7 @@ class MainActivity : AppCompatActivity() {
                 val drmInfo = inspectMpdDrm(uri.toString(), requestHeaders)
                 runOnUiThread {
                     if (activeGeneration != playbackRequestGeneration || isFinishing || isDestroyed) return@runOnUiThread
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, providerSubtitles)
                 }
             }.start()
             return
