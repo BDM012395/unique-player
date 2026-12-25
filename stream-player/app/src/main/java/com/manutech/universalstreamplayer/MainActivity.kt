@@ -121,7 +121,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
-        showBrandSplash()
+        if (!isExternalPlaybackIntent(intent)) showBrandSplash()
         rootScroll = findViewById(R.id.root_scroll)
         // Reserve a true non-interactive safe area above Android Back/Home navigation.
         // Keep the final home-screen controls scrollable but never underneath system buttons.
