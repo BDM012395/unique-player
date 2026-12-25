@@ -133,8 +133,8 @@ dependencies {
     settings.write_text(s)
     gp=app/"build.gradle.kts"; g=gp.read_text()
     g=once(g,'applicationId = "com.lagradost.cloudstream3"',f'applicationId = "{APP_ID}"',"Preserve UNIQUE PLAYER package identity")
-    g=once(g,'versionCode = libs.versions.versionCode.get().toInt()','versionCode = 124',"Preserve in-place upgrade version")
-    g=once(g,'versionName = libs.versions.versionName.get()','versionName = "1.10.84"',"Preserve UNIQUE PLAYER version")
+    g=once(g,'versionCode = libs.versions.versionCode.get().toInt()','versionCode = 125',"Preserve in-place upgrade version")
+    g=once(g,'versionName = libs.versions.versionName.get()','versionName = "1.10.85"',"Preserve UNIQUE PLAYER version")
     g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
     gp.write_text(g)
 
