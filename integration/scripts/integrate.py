@@ -358,10 +358,17 @@ dependencies {
                 }
 
                 val resultsLock = Any()
-                kotlinx.coroutines.coroutineScope {
+                // One provider failure must not cancel every other provider's search.
+                kotlinx.coroutines.supervisorScope {
                     activeRepos.forEach { provider ->
                         launch {
-                            val result = if (isQuickSearch) provider.quickSearch(query) else provider.search(query, 1)
+                            val result = try {
+                                if (isQuickSearch) provider.quickSearch(query) else provider.search(query, 1)
+                            } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                throw cancelled
+                            } catch (_: Exception) {
+                                null
+                            }
                             if (currentSearchIndex != currentIndex) return@launch
 
                             val snapshot = synchronized(resultsLock) {
