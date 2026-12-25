@@ -174,14 +174,14 @@ dependencies {
       "Route in-app update repository to UNIQUE PLAYER")
     start = updater_code.index("    private suspend fun Activity.getReleaseUpdate(): Update {")
     end = updater_code.index("    private suspend fun Activity.getPreReleaseUpdate(): Update {", start)
-    fixed_release_update = """    private suspend fun Activity.getReleaseUpdate(): Update {
+    fixed_release_update = '''    private suspend fun Activity.getReleaseUpdate(): Update {
         val url = "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/releases?per_page=100"
         val headers = mapOf("Accept" to "application/vnd.github.v3+json")
         val response = parseJson<Array<GithubRelease>>(
             app.get(url, headers = headers).text
         ).toList()
 
-        val versionRegex = Regex("""(.*?((\\d+)\\.(\\d+)\\.(\\d+)\\.apk)""")
+        val versionRegex = Regex("""(.*?((\d+)\.(\d+)\.(\d+)\.apk)""")
         val versionRegexLocal = Regex("""(.*?((\\d+)\\.(\\d+)\\.(\\d+)).*)""")
         fun versionCode(value: String): Long? = versionRegex.find(value)?.groupValues?.let {
             it[3].toLong() * 100_000_000L + it[4].toLong() * 10_000L + it[5].toLong()
@@ -218,7 +218,7 @@ dependencies {
         )
     }
 
-"""
+'''
     updater_code = updater_code.substring(0, start) + fixed_release_update + updater_code.substring(end)
     updater.write_text(updater_code)
 
