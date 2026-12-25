@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 132
-APP_VERSION_NAME = "1.10.92"
+APP_VERSION_CODE = 133
+APP_VERSION_NAME = "1.10.93"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
