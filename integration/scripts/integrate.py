@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 133
-APP_VERSION_NAME = "1.10.93"
+APP_VERSION_CODE = 134
+APP_VERSION_NAME = "1.10.94"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
@@ -261,13 +261,14 @@ dependencies {
       '                val showHistory = newText.isBlank()',
       '                binding.searchRoot.findViewById<TextView>(R.id.search_status).isVisible = false\n                val showHistory = newText.isBlank()',
       "Hide search status while editing query")
-    # Always show the official provider-by-provider result layout, and search every
-    # enabled provider matching the user's preferred media types. This avoids a
-    # saved single-provider filter hiding the other installed providers.
+    # Search every loaded provider by default. Provider-specific result sections
+    # remain individually expandable/selectable in ParentItemAdapter.
     search_code = once(search_code,
-      '            val notFilteredBySelectedTypes = selectedApis.filter { name ->',
-      '            val notFilteredBySelectedTypes = settings.toList().filter { name ->',
-      "Search all enabled providers")
+      '''providersActive = notFilteredBySelectedTypes.filter { (_, types) ->
+                    types?.any { selectedSearchTypes.contains(it) } == true
+                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()''',
+      'providersActive = emptySet()',
+      "Search all providers by default")
     search_code = once(search_code,
       '        val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true',
       '        val isAdvancedSearch = true // Always show provider-by-provider results, like official CloudStream',
