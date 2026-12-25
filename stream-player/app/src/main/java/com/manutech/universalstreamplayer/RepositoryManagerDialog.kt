@@ -30,7 +30,7 @@ class RepositoryManagerDialog(private val context: Context) {
         val name: String, val description: String, val language: String,
         val types: String, val version: String, val repository: String,
         val downloadUrl: String, val state: Int, val internalName: String,
-        val fileSize: Long, val fileHash: String
+        val fileSize: Long, val fileHash: String, val apiVersion: Int
     )
 
     fun show() {
@@ -149,7 +149,8 @@ class RepositoryManagerDialog(private val context: Context) {
                                 item.optInt("status", 0),
                                 item.optString("internalName", item.optString("name", "provider")),
                                 item.optLong("fileSize", -1L),
-                                item.optString("fileHash", "")
+                                item.optString("fileHash", ""),
+                                item.optInt("apiVersion", -1)
                             ))
                         }
                     }
@@ -186,7 +187,8 @@ class RepositoryManagerDialog(private val context: Context) {
                             item.optJSONArray("tvTypes")?.join(", ") ?: "—", item.optString("version", "—"),
                             name, providerUrl, item.optInt("status", 0),
                             item.optString("internalName", item.optString("name", "provider")),
-                            item.optLong("fileSize", -1L), item.optString("fileHash", "")))
+                            item.optLong("fileSize", -1L), item.optString("fileHash", ""),
+                            item.optInt("apiVersion", -1)))
                     }
                 }
                 providers.removeAll { it.repository == name }
@@ -292,7 +294,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 setTextColor(Color.WHITE)
             })
             card.addView(TextView(context).apply {
-                text = "${provider.repository} • ${provider.language} • v${provider.version}\n${provider.types}\n${provider.description}\nNot installed • not executable\nPackage URL validated (HTTPS)"
+                text = "${provider.repository} • ${provider.language} • v${provider.version} • API ${provider.apiVersion}\n${provider.types}\n${provider.description}\nNot installed • not executable\nPackage URL validated (HTTPS)"
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
@@ -301,7 +303,7 @@ class RepositoryManagerDialog(private val context: Context) {
             val packageButton = Button(context).apply {
                 text = if (stagedFile.exists()) "PACKAGE DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
                 isEnabled = provider.state != 0 && provider.fileSize in 1..MAX_PLUGIN_BYTES &&
-                    provider.fileHash.startsWith("sha256-", true) && !stagedFile.exists()
+                    provider.fileHash.startsWith("sha256-", true) && provider.apiVersion == SUPPORTED_PLUGIN_API_VERSION && !stagedFile.exists()
                 setOnClickListener { downloadVerifiedPackage(provider, stagedFile) }
             }
             card.addView(packageButton)
@@ -319,6 +321,10 @@ class RepositoryManagerDialog(private val context: Context) {
      */
     private fun downloadVerifiedPackage(provider: Provider, destination: java.io.File) {
         if (provider.state == 0) { status.text = "This provider is disabled by its repository."; return }
+        if (provider.apiVersion != SUPPORTED_PLUGIN_API_VERSION) {
+            status.text = "Download blocked: provider API v${provider.apiVersion} is not supported by this runtime."
+            return
+        }
         if (provider.fileSize !in 1..MAX_PLUGIN_BYTES ||
             !provider.fileHash.matches(Regex("(?i)^sha256-[0-9a-f]{64}$"))) {
             status.text = "Download blocked: repository did not provide a valid size and SHA-256."
@@ -380,5 +386,6 @@ class RepositoryManagerDialog(private val context: Context) {
     companion object {
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private const val MAX_PLUGIN_BYTES = 50L * 1024L * 1024L
+        private const val SUPPORTED_PLUGIN_API_VERSION = 1
     }
 }
