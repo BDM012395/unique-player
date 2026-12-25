@@ -28,6 +28,7 @@ def main():
       app/"src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt",
       player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
       player/"src/main/res/layout/activity_main.xml",
       player/"src/main/res/xml/file_paths.xml"]
@@ -158,6 +159,16 @@ dependencies {
     g=once(g,'versionName = libs.versions.versionName.get()',f'versionName = "{APP_VERSION_NAME}"',"Preserve UNIQUE PLAYER version")
     g=once(g,'dependencies {','dependencies {\n    implementation(project(":universal-player"))',"Embed player module")
     gp.write_text(g)
+
+    # Route CloudStream's in-app updater to UNIQUE PLAYER's own GitHub releases.
+    # Keep the existing update UI/downloader, but make it discover our signed APK.
+    updater = app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt"
+    updater_code = updater.read_text()
+    updater_code = once(updater_code,
+      'private const val GITHUB_USER_NAME = "recloudstream"\\n    private const val GITHUB_REPO = "cloudstream"',
+      'private const val GITHUB_USER_NAME = "BDM012395"\\n    private const val GITHUB_REPO = "unique-player"',
+      "Route in-app updates to UNIQUE PLAYER releases")
+    updater.write_text(updater_code)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
     patch=src/"integration/patch/UniversalPlayerAction.kt"
