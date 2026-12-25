@@ -535,8 +535,13 @@ class MainActivity : AppCompatActivity() {
                 val latestCode = manifest.optLong("versionCode", 0L)
                 val apkUrl = manifest.optString("apkUrl", "").trim()
                 val notes = manifest.optString("releaseNotes", "").trim()
-                if (latestVersion.isBlank() || latestCode <= 0L || !apkUrl.startsWith("https://")) {
-                    throw IllegalStateException("The official update manifest is incomplete or invalid.")
+                val apkUri = runCatching { Uri.parse(apkUrl) }.getOrNull()
+                val trustedDownload = apkUri != null &&
+                    apkUri.scheme.equals("https", ignoreCase = true) &&
+                    apkUri.host.equals("github.com", ignoreCase = true) &&
+                    apkUri.path.orEmpty().startsWith("/BDM012395/unique-player/releases/download/")
+                if (latestVersion.isBlank() || latestCode <= 0L || !trustedDownload) {
+                    throw IllegalStateException("The official update manifest is incomplete or its APK link is not a trusted UNIQUE PLAYER release.")
                 }
                 runOnUiThread {
                     checkButton.isEnabled = true
