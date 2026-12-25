@@ -59,6 +59,32 @@ UNIQUE PLAYER now has a small host-side handoff contract in `ProviderResolvedStr
 
 This is only the final handoff boundary. It does not implement CloudStream's `MainAPI`, plugin class loading, extractor registry, provider search, `loadLinks`, subtitle callbacks or DRM mapping. A provider adapter must still produce a validated `ProviderResolvedStream` from a real, compatible runtime before this entry point can be used. No provider can currently call it through a working extension runtime.
 
+## Exact upstream v4.8.0 lifecycle and compatibility details
+
+The source-level follow-up confirms several implementation constraints that should shape the port:
+
+- `BasePlugin` exposes `registerMainAPI(MainAPI)`, `registerExtractorAPI(ExtractorApi)`, `load()`, and `beforeUnload()`. Registration mutates CloudStream's global `APIHolder.allProviders`, provider mapping, and global `extractorApis` collections, and stamps each instance with the plugin filename. These globals must be replaced by host-owned registries with deterministic add/remove semantics; simply copying the class would retain hidden CloudStream global dependencies.
+- The plugin manifest is a nested `BasePlugin.Manifest` with `name`, `pluginClassName`, `requiresResources`, and integer `version`. The class name is loaded reflectively by the upstream manager. Package validation must validate the manifest and class identity before any class is loaded; package hash/size validation alone does not establish API compatibility or safety.
+- The v4.8.0 provider methods are Kotlin coroutines: `getMainPage(page, request)`, `search(query, page)`, `search(query)`, `load(url)`, and `loadLinks(data, isCasting, subtitleCallback, callback)` are suspend functions. The host adapter therefore needs a defined coroutine scope, cancellation on provider removal/activity teardown, bounded concurrency, and exception isolation. Calling these synchronously on the UI thread is not acceptable.
+- `loadLinks` reports results through callbacks, including extractor links and subtitles. The bridge must collect all emitted links/subtitles and preserve their metadata, rather than treating the first callback as the only result. Extractor resolution can be asynchronous and may need provider-specific HTTP context.
+- The upstream manager uses `PathClassLoader(filePath, context.classLoader)` and reflective loading of `manifest.pluginClassName`, then tracks plugin instances, URLs, classloaders, and persistent plugin records. A safe port needs explicit install/update rollback, classloader ownership, registration rollback if `load()` fails, `beforeUnload()` handling, and restart behavior. Classloader unloading is not guaranteed merely by dropping a reference; do not promise hot-unload without testing.
+- The upstream loader also imports CloudStream application-specific state and UI classes (for example `CloudStreamApp`, `MainActivity`, `R`, repository storage, notifications, and provider settings). Those are not part of the standalone provider contract and must not be copied as-is into UNIQUE PLAYER.
+
+### Dependency and API compatibility implications
+
+The upstream `:library` is a Kotlin Multiplatform project. Its Android/JVM source sets include shared provider API code plus networking, HTML parsing, JSON, serialization, date/time, coroutines, JavaScript/Rhino, TMDB and cryptography dependencies; the JVM-common source set also declares NewPipe Extractor and Kotlin reflection. A provider package compiled against CloudStream's exact package names and method descriptors can fail at class verification or invocation if any referenced type, annotation, overload, or dependency is missing—even when a particular provider never uses that method at runtime.
+
+Do not implement a partial collection of look-alike classes under `com.lagradost.cloudstream3` and call it compatible. The next implementation gate is to produce a complete, version-pinned API inventory from the actual extension-facing public/protected types, then compile a small real v4.8.0 provider against the host API and verify class loading and invocation. Only after that should the full plugin manager and extractor stack be ported.
+
+### Immediate engineering order
+
+1. Freeze the v4.8.0 source/API baseline and enumerate every provider-visible class, annotation, enum, model, method descriptor and transitive runtime dependency.
+2. Build a compile-time compatibility module with the exact package names and signatures, without executing downloaded code yet.
+3. Add coroutine-based provider invocation and host-owned provider/extractor registries.
+4. Port manifest parsing and class loading behind package-integrity checks, with rollback and lifecycle tests.
+5. Port the extractor dependency surface and translate every resolved link/subtitle into the existing player handoff.
+6. Run a real provider compatibility fixture, then one real provider end-to-end search and playback test.
+
 ## Required implementation phases
 
 1. **Provider API compatibility layer**
