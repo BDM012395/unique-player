@@ -41,6 +41,18 @@ The v4.8.0 `library/build.gradle.kts` applies `maven-publish`, sets the publicat
 
 The provider catalog currently publishes real package metadata including `apiVersion`, `fileSize` and `fileHash`. Those fields are useful for repository validation and package integrity checks, but they do not replace the host-side binary-compatible API and plugin loader.
 
+## Provider-facing API surface confirmed in v4.8.0
+
+Inspection of the official `MainAPI.kt` confirms that a usable host must support more than loading a provider class. The core provider calls include:
+
+- `getMainPage(page, request)` for paginated home/catalog sections.
+- `search(query)` and `search(query, page)` for provider search.
+- `load(url)` to obtain a title/detail response from a search or catalog item.
+- `loadLinks(data, isCasting, subtitleCallback, callback)` to resolve playable links and subtitles.
+- `getVideoInterceptor(extractorLink)` for optional request interception when the provider needs it.
+
+The returned model and callback types (including search/home-page/load responses, `ExtractorLink`, and `SubtitleFile`) are part of the binary/source compatibility contract. The link bridge must preserve URL, headers, referer, quality, MIME/stream type and subtitle data where provided, rather than passing only a bare URL to Media3. Extractor implementations and provider-specific HTTP helpers are additional dependencies. These signatures were identified from upstream source; no compatible implementation has yet been added to UNIQUE PLAYER.
+
 ## Required implementation phases
 
 1. **Provider API compatibility layer**
