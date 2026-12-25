@@ -24,6 +24,7 @@ def main():
       app/"src/main/AndroidManifest.xml",
       app/"src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",
       player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
       player/"src/main/res/layout/activity_main.xml",
       player/"src/main/res/xml/file_paths.xml"]
@@ -69,6 +70,16 @@ def main():
       '  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"',
       "CloudStream home entry")
     xml.write_text(x)
+
+    # Route the primary episode/movie play button directly to UNIQUE PLAYER.
+    # CloudStream's persisted player_default_key can otherwise keep selecting its own player.
+    episode_adapter=app/"src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt"
+    episode_code=episode_adapter.read_text()
+    episode_code=once(episode_code,
+      '            return VideoClickActionHolder.uniqueIdToId(playerPref) ?: ACTION_PLAY_EPISODE_IN_PLAYER',
+      '            return VideoClickActionHolder.uniqueIdToId("null:com.lagradost.cloudstream3.actions.temp.UniversalPlayerAction") ?: ACTION_PLAY_EPISODE_IN_PLAYER',
+      "Force primary playback through UNIQUE PLAYER")
+    episode_adapter.write_text(episode_code)
 
     # A unique FileProvider avoids collision with CloudStream's provider.
     (mod/"src/main/java/com/manutech/universalstreamplayer/UniversalPlayerFileProvider.kt").write_text(
