@@ -1661,9 +1661,30 @@ class MainActivity : AppCompatActivity() {
             isAllCaps = false
             setOnClickListener {
                 dialog.dismiss()
-                startActivity(android.content.Intent().setClassName(
+                // The CloudStream extension host must be bundled in this app.
+                // Resolve the component before launching so a missing integration
+                // cannot crash the UNIQUE PLAYER task.
+                val extensionIntent = android.content.Intent().setClassName(
                     packageName, "com.lagradost.cloudstream3.UniversalPlayerExtensionsActivity"
-                ))
+                )
+                val extensionActivity = extensionIntent.resolveActivity(packageManager)
+                if (extensionActivity != null) {
+                    runCatching { startActivity(extensionIntent) }
+                        .onFailure { error ->
+                            android.util.Log.e("UniquePlayerExtensions", "Could not open bundled extension host", error)
+                            Toast.makeText(this, "CloudStream Extensions module could not start.", Toast.LENGTH_LONG).show()
+                        }
+                } else {
+                    android.util.Log.e(
+                        "UniquePlayerExtensions",
+                        "Bundled CloudStream extension host is missing from this build."
+                    )
+                    Toast.makeText(
+                        this,
+                        "CloudStream Extension Engine इस build में शामिल नहीं है।",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
             }
         }, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(TextView(this).apply {
