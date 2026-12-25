@@ -31,7 +31,7 @@ class Overlay(unittest.TestCase):
    self.assertNotIn('android:launchMode="singleTask"',pm)
    self.assertIn('android:name="com.manutech.universalstreamplayer.MainActivity"',pm)
    action=(c/"app/src/main/java/com/lagradost/cloudstream3/actions/temp/UniversalPlayerAction.kt").read_text()
-   self.assertIn("setClass(context, com.manutech.universalstreamplayer.MainActivity::class.java)",action)
+   self.assertIn("setClass(context, com.manutech.universalstreamplayer.MainActivity::class.java)",action)\n   self.assertIn("context != null",action)\n   self.assertNotIn("isAppInstalled",action)
    self.assertIn("cloudstream_button",(c/"universal-player/src/main/res/layout/activity_universal_player.xml").read_text())
    self.assertIn("AccountSelectActivity",(c/"universal-player/src/main/java/com/manutech/universalstreamplayer/MainActivity.kt").read_text())
    self.assertIn('com.manutech.uniqueplayer',(c/"app/build.gradle.kts").read_text())
