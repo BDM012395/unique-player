@@ -294,7 +294,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 setTextColor(Color.WHITE)
             })
             card.addView(TextView(context).apply {
-                text = "${provider.repository} • ${provider.language} • v${provider.version} • API ${provider.apiVersion}\n${provider.types}\n${provider.description}\nNot installed • not executable\nPackage URL validated (HTTPS)"
+                text = "${provider.repository} • ${provider.language} • v${provider.version} • metadata API ${provider.apiVersion}\n${provider.types}\n${provider.description}\nNot installed • not executable\nPackage URL validated (HTTPS)\nMetadata compatibility only; no provider runtime is available"
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
@@ -303,7 +303,7 @@ class RepositoryManagerDialog(private val context: Context) {
             val packageButton = Button(context).apply {
                 text = if (stagedFile.exists()) "PACKAGE DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
                 isEnabled = provider.state != 0 && provider.fileSize in 1..MAX_PLUGIN_BYTES &&
-                    provider.fileHash.startsWith("sha256-", true) && provider.apiVersion == SUPPORTED_PLUGIN_API_VERSION && !stagedFile.exists()
+                    provider.fileHash.startsWith("sha256-", true) && provider.apiVersion == SUPPORTED_REPOSITORY_METADATA_API_VERSION && !stagedFile.exists()
                 setOnClickListener { downloadVerifiedPackage(provider, stagedFile) }
             }
             card.addView(packageButton)
@@ -321,8 +321,8 @@ class RepositoryManagerDialog(private val context: Context) {
      */
     private fun downloadVerifiedPackage(provider: Provider, destination: java.io.File) {
         if (provider.state == 0) { status.text = "This provider is disabled by its repository."; return }
-        if (provider.apiVersion != SUPPORTED_PLUGIN_API_VERSION) {
-            status.text = "Download blocked: provider API v${provider.apiVersion} is not supported by this runtime."
+        if (provider.apiVersion != SUPPORTED_REPOSITORY_METADATA_API_VERSION) {
+            status.text = "Download blocked: repository metadata API v${provider.apiVersion} is not recognized."
             return
         }
         if (provider.fileSize !in 1..MAX_PLUGIN_BYTES ||
@@ -386,6 +386,6 @@ class RepositoryManagerDialog(private val context: Context) {
     companion object {
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private const val MAX_PLUGIN_BYTES = 50L * 1024L * 1024L
-        private const val SUPPORTED_PLUGIN_API_VERSION = 1
+        private const val SUPPORTED_REPOSITORY_METADATA_API_VERSION = 1
     }
 }
