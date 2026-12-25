@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 137
-APP_VERSION_NAME = "1.10.96"
+APP_VERSION_CODE = 138
+APP_VERSION_NAME = "1.10.97"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
@@ -172,6 +172,54 @@ dependencies {
       'private const val GITHUB_REPO = "cloudstream"',
       'private const val GITHUB_REPO = "unique-player"',
       "Route in-app update repository to UNIQUE PLAYER")
+    start = updater_code.index("    private suspend fun Activity.getReleaseUpdate(): Update {")
+    end = updater_code.index("    private suspend fun Activity.getPreReleaseUpdate(): Update {", start)
+    fixed_release_update = """    private suspend fun Activity.getReleaseUpdate(): Update {
+        val url = "https://api.github.com/repos/$GITHUB_USER_NAME/$GITHUB_REPO/releases?per_page=100"
+        val headers = mapOf("Accept" to "application/vnd.github.v3+json")
+        val response = parseJson<Array<GithubRelease>>(
+            app.get(url, headers = headers).text
+        ).toList()
+
+        val versionRegex = Regex("""(.*?((\\d+)\\.(\\d+)\\.(\\d+)\\.apk)""")
+        val versionRegexLocal = Regex("""(.*?((\\d+)\\.(\\d+)\\.(\\d+)).*)""")
+        fun versionCode(value: String): Long? = versionRegex.find(value)?.groupValues?.let {
+            it[3].toLong() * 100_000_000L + it[4].toLong() * 10_000L + it[5].toLong()
+        }
+        val candidates = response.asSequence()
+            .filterNot { it.prerelease }
+            .mapNotNull { release ->
+                val asset = release.assets
+                    .filter { it.contentType == "application/vnd.android.package-archive" }
+                    .firstOrNull { versionRegex.containsMatchIn(it.name) }
+                    ?: return@mapNotNull null
+                val version = versionCode(asset.name) ?: return@mapNotNull null
+                Triple(release, asset, version)
+            }
+            .sortedBy { it.third }
+            .toList()
+        val latest = candidates.lastOrNull() ?: return Update(false, null, null, null, null)
+        val (release, asset, latestCode) = latest
+        val installedName = packageName?.let { packageManager.getPackageInfo(it, 0).versionName }
+        val installedCode = installedName?.let { name ->
+            versionRegexLocal.find(name)?.groupValues?.let {
+                it[3].toLong() * 100_000_000L + it[4].toLong() * 10_000L + it[5].toLong()
+            }
+        }
+        val shouldUpdate = !asset.browserDownloadUrl.isNullOrBlank() &&
+            installedCode != null && installedCode < latestCode
+
+        return Update(
+            shouldUpdate,
+            asset.browserDownloadUrl,
+            versionRegex.find(asset.name)?.groupValues?.get(2),
+            release.body,
+            release.nodeId
+        )
+    }
+
+"""
+    updater_code = updater_code.substring(0, start) + fixed_release_update + updater_code.substring(end)
     updater.write_text(updater_code)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
