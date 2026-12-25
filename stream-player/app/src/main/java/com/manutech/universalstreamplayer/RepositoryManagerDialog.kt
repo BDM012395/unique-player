@@ -264,13 +264,8 @@ class RepositoryManagerDialog(private val context: Context) {
     }
 
     private fun renderProviders() {
-        if (!::list.isInitialized) return
-        while (list.childCount > repos.size) list.removeViewAt(list.childCount - 1)
-        list.addView(TextView(context).apply {
-            text = "\\nPROVIDER CATALOG • METADATA ONLY"
-            textSize = 14f
-            setTextColor(0xFF21D18B.toInt())
-        })
+        if (!::providerList.isInitialized) return
+        providerList.removeAllViews()
         providers.sortedBy { it.name.lowercase() }.forEach { provider ->
             val card = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
