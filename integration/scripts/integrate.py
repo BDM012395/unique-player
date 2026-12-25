@@ -147,8 +147,8 @@ dependencies {
     # Resolve Android Gradle plugins directly to the AGP implementation module.
     # This avoids relying on the plugin marker artifact when the Google Maven
     # marker lookup is unavailable in a CI runner.
-    s=once(s,"pluginManagement {\\n    repositories {",
-      "pluginManagement {\\n    resolutionStrategy {\\n        eachPlugin {\\n            if (requested.id.id.startsWith(\\"com.android.\\")) {\\n                useModule(\\"com.android.tools.build:gradle:\\u0024{requested.version}\\")\\n            }\\n        }\\n    }\\n    repositories {",
+    s=once(s,"pluginManagement {\n    repositories {",
+      "pluginManagement {\n    resolutionStrategy {\n        eachPlugin {\n            if (requested.id.id.startsWith(\"com.android.\")) {\n                useModule(\"com.android.tools.build:gradle:\${requested.version}\")\n            }\n        }\n    }\n    repositories {",
       "Android Gradle plugin resolution")
     s=once(s,'include(":app", ":library", ":docs")','include(":app", ":library", ":docs", ":universal-player")',"Gradle module registration")
     settings.write_text(s)
