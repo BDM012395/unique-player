@@ -35,6 +35,12 @@ The upstream `:library` module is not a self-contained plugin-runtime artifact. 
 
 Consequently, adding only the upstream library dependency or copying only `PluginManager.kt` cannot provide a functional and safe extension runtime. A runtime port must include a deliberately selected compatibility layer and the complete provider API surface required by real extensions.
 
+## Reusable runtime artifact check
+
+The v4.8.0 `library/build.gradle.kts` applies `maven-publish`, sets the publication group to `com.lagradost.api`, and declares the library version as `1.0.1`. The inspected project settings include Google, Maven Central, Maven Local and JitPack for dependency resolution. The library build script does not itself configure a remote publishing destination; the inspected release page publishes the CloudStream APK, not a standalone runtime library. Therefore, this source inspection does not establish a dependable public Maven coordinate that UNIQUE PLAYER can consume as a ready-made runtime. Do not add a guessed dependency such as `com.lagradost.api:library:1.0.1` without verifying that the artifact exists and is reproducibly resolvable.
+
+The provider catalog currently publishes real package metadata including `apiVersion`, `fileSize` and `fileHash`. Those fields are useful for repository validation and package integrity checks, but they do not replace the host-side binary-compatible API and plugin loader.
+
 ## Required implementation phases
 
 1. **Provider API compatibility layer**
