@@ -55,6 +55,11 @@ class Overlay(unittest.TestCase):
    self.assertIn('Searching providers…',search)
    self.assertIn('No results found.',search)
    self.assertIn('Search failed.',search)
+   self.assertIn('APP_VERSION_NAME = "1.10.91"',(r/"integration/scripts/integrate.py").read_text())
+   workflow=(r/".github/workflows/cloudstream-integration.yml").read_text()
+   self.assertIn("cloudstream-v1.10.91",workflow)
+   self.assertIn("UNIQUE-PLAYER-CLOUDSTREAM-1.10.91.apk",workflow)
+   self.assertNotIn("cloudstream-v1.10.90",workflow)
    for layout in ("fragment_search.xml","fragment_search_tv.xml"):
     self.assertIn('android:id="@+id/search_status"',(c/"app/src/main/res/layout"/layout).read_text())
 if __name__=="__main__": unittest.main()
