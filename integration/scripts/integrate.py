@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 136
-APP_VERSION_NAME = "1.10.95"
+APP_VERSION_CODE = 137
+APP_VERSION_NAME = "1.10.96"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
@@ -193,6 +193,17 @@ dependencies {
     click=once(click,'        // Always Ask option\n        AlwaysAskAction(),',
       '        UniversalPlayerAction(),\n        // Always Ask option\n        AlwaysAskAction(),',"Playback action registration")
     cp.write_text(click)
+
+    # Keep the repository-level download-all action visible in release builds.
+    # CloudStream upstream hides this toolbar action behind BuildConfig.DEBUG,
+    # which removed the download icon users had in the previous UNIQUE PLAYER build.
+    plugins_fragment = app/"src/main/java/com/lagradost/cloudstream3/ui/settings/extensions/PluginsFragment.kt"
+    plugins_code = plugins_fragment.read_text()
+    plugins_code = once(plugins_code,
+      "downloadAllButton?.isVisible = BuildConfig.DEBUG",
+      "downloadAllButton?.isVisible = true",
+      "Restore repository download-all toolbar action in release builds")
+    plugins_fragment.write_text(plugins_code)
 
     # Make CloudStream search observable: show progress, empty results and failures.
     search_layouts = [
