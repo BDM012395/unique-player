@@ -1657,26 +1657,11 @@ class MainActivity : AppCompatActivity() {
             setOnClickListener { showRemoteMediaSearch(search.text.toString().trim()); dialog.dismiss() }
         }, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(Button(this).apply {
-            text = "SEARCH INSTALLED CLOUDSTREAM PROVIDERS"
+            text = "BROWSE PROVIDER REPOSITORIES"
             isAllCaps = false
             setOnClickListener {
                 dialog.dismiss()
-                val extensionsIntent = android.content.Intent().setClassName(
-                    "com.lagradost.cloudstream3", "com.lagradost.cloudstream3.UniversalPlayerExtensionsActivity"
-                )
-                if (packageManager.resolveActivity(extensionsIntent, 0) != null) {
-                    startActivity(extensionsIntent)
-                } else {
-                    android.util.Log.w(
-                        "UniquePlayerExtensions",
-                        "CloudStream extension runtime is not bundled; refusing to launch a non-existent in-app Activity."
-                    )
-                    Toast.makeText(
-                        this@MainActivity,
-                        "CloudStream Extensions Runtime अभी इस ऐप में जोड़ा नहीं गया है।",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
+                RepositoryManagerDialog(this@MainActivity).show()
             }
         }, LinearLayout.LayoutParams(-1, dp(46)))
         panel.addView(TextView(this).apply {
