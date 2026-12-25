@@ -29,6 +29,8 @@ CloudStream 4.8.0 uses:
 - Media3 1.9.3
 - a Kotlin Multiplatform `:library` module plus a large Android `:app` module
 
+The upstream repository's current provider catalog entries expose `apiVersion: 1`, `fileSize`, and `fileHash`. In the upstream v4.8.0 `SitePlugin` model, `apiVersion` is described as an unused/backwards-compatibility field (set to 1); it is **not** a declaration that an arbitrary host has a compatible runtime. UNIQUE PLAYER therefore treats this value only as a recognized repository-metadata field and does not claim runtime/API compatibility from it. Package staging remains separate from installation and execution.
+
 The upstream `:library` module is not a self-contained plugin-runtime artifact. It depends on Jackson, Jsoup, Kotlin coroutines/date-time/serialization, Ktor HTTP, NiceHttp, Rhino, TMDB, cryptography and additional JVM/Android APIs. The plugin loader itself is in the upstream Android app module and references many CloudStream-specific app classes and globals.
 
 Consequently, adding only the upstream library dependency or copying only `PluginManager.kt` cannot provide a functional and safe extension runtime. A runtime port must include a deliberately selected compatibility layer and the complete provider API surface required by real extensions.
