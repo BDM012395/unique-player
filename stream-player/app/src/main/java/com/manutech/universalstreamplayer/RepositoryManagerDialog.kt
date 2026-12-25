@@ -148,7 +148,9 @@ class RepositoryManagerDialog(private val context: Context) {
                 } catch (e: Exception) { errors.add("$name: ${e.message ?: "unavailable"}") }
             }
             runOn {
-                status.text = "Loaded $loaded / ${snapshot.size} repositories • ${providers.size} provider entries" +
+                providers.clear()
+                providers.addAll(discovered)
+                status.text = "Loaded $loaded / ${snapshot.size} repositories • ${discovered.size} provider entries" +
                     if (errors.isEmpty()) "" else "\nSome repositories could not be reached."
                 renderProviders()
             }
