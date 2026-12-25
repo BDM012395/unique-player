@@ -194,56 +194,45 @@ dependencies {
 
     search_fragment = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchFragment.kt"
     search_code = search_fragment.read_text()
-    old_observer = '''                is Resource.Success -> {
-                    it.value.let { data ->
-                        val list = data.list
-                        if (list.isNotEmpty()) {
-                            (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(
-                                list
-                            )
-                        }
-                    }
-                    searchExitIcon?.alpha = 1f
-                    binding.searchLoadingBar.alpha = 0f
-                }
-
-                is Resource.Failure -> {
+    search_code = once(search_code,
+      '''                is Resource.Loading -> {
+                    searchExitIcon?.alpha = 0f
+                    binding.searchLoadingBar.alpha = 1f
+                }''',
+      '''                is Resource.Loading -> {
+                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
+                    status.text = "Searching providers…"
+                    status.isVisible = true
+                    searchExitIcon?.alpha = 0f
+                    binding.searchLoadingBar.alpha = 1f
+                }''',
+      "Search loading indicator")
+    search_code = once(search_code,
+      '''                is Resource.Failure -> {
                     // Toast.makeText(activity, "Server error", Toast.LENGTH_LONG).show()
                     searchExitIcon?.alpha = 1f
                     binding.searchLoadingBar.alpha = 0f
-                }
-
-                is Resource.Loading -> {
-                    searchExitIcon?.alpha = 0f
-                    binding.searchLoadingBar.alpha = 1f
-                }'''
-    new_observer = '''                is Resource.Success -> {
-                    val list = it.value.list
-                    (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(list)
-                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
-                    status.text = if (list.isEmpty()) "No results found. Check enabled providers or try another title." else ""
-                    status.isVisible = list.isEmpty()
-                    searchExitIcon?.alpha = 1f
-                    binding.searchLoadingBar.alpha = 0f
-                }
-
-                is Resource.Failure -> {
+                }''',
+      '''                is Resource.Failure -> {
                     val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
                     status.text = "Search failed. Check your connection and enabled providers."
                     status.isVisible = true
                     (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(emptyList())
                     searchExitIcon?.alpha = 1f
                     binding.searchLoadingBar.alpha = 0f
-                }
-
-                is Resource.Loading -> {
-                    val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
-                    status.text = "Searching providers…"
-                    status.isVisible = true
-                    searchExitIcon?.alpha = 0f
-                    binding.searchLoadingBar.alpha = 1f
-                }'''
-    search_code = once(search_code, old_observer, new_observer, "Search status observer")
+                }''',
+      "Search failure feedback")
+    search_code = once(search_code,
+      '''                        if (list.isNotEmpty()) {
+                            (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(
+                                list
+                            )
+                        }''',
+      '''                        (binding.searchAutofitResults.adapter as? SearchAdapter)?.submitList(list)
+                        val status = binding.searchRoot.findViewById<TextView>(R.id.search_status)
+                        status.text = if (list.isEmpty()) "No results found. Check enabled providers or try another title." else ""
+                        status.isVisible = list.isEmpty()''',
+      "Search empty result feedback")
     search_code = once(search_code,
       '                val showHistory = newText.isBlank()',
       '                binding.searchRoot.findViewById<TextView>(R.id.search_status).isVisible = false\n                val showHistory = newText.isBlank()',
