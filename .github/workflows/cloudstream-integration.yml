@@ -39,3 +39,5 @@ jobs:
           APK=$(find cloudstream/app/build/outputs/apk/stable/debug -name '*.apk' -type f | head -n1)
           test -s "$APK"
           sha256sum "$APK"
+
+# trigger validation after syntax repair

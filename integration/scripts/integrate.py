@@ -44,10 +44,13 @@ def main():
     activity=mod/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt"
     code=activity.read_text()
     code=once(code,"R.layout.activity_main","R.layout.activity_universal_player","Player layout rename")
-    code=once(code,'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }',
-      'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }\\n'
-      '        findViewById<Button>(R.id.cloudstream_button).setOnClickListener {\\n'
-      '            startActivity(android.content.Intent().setClassName(this, "com.lagradost.cloudstream3.ui.account.AccountSelectActivity"))\\n'
+    code=once(code,'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
+        findViewById<Button>(R.id.cloudstream_button).setOnClickListener {
+            startActivity(android.content.Intent().setClassName(this, "com.lagradost.cloudstream3.ui.account.AccountSelectActivity"))
+        }',
+      'findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }\n'
+      '        findViewById<Button>(R.id.cloudstream_button).setOnClickListener {\n'
+      '            startActivity(android.content.Intent().setClassName(this, "com.lagradost.cloudstream3.ui.account.AccountSelectActivity"))\n'
       '        }',"CloudStream section navigation")
     activity.write_text(code)
     xml=mod/"src/main/res/layout/activity_universal_player.xml"
