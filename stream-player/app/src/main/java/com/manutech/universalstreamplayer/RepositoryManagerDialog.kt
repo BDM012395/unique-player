@@ -22,7 +22,8 @@ class RepositoryManagerDialog(private val context: Context) {
     private val repos = linkedMapOf<String, String>()
     private val providers = mutableListOf<Provider>()
     private lateinit var status: TextView
-    private lateinit var list: LinearLayout
+    private lateinit var repoList: LinearLayout
+    private lateinit var providerList: LinearLayout
     private lateinit var dialog: AlertDialog
 
     private data class Provider(
@@ -47,13 +48,20 @@ class RepositoryManagerDialog(private val context: Context) {
         val refresh = Button(context).apply { text = "REFRESH"; setOnClickListener { refreshAll() } }
         actions.addView(add, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         actions.addView(refresh, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
-        list = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        val scroll = ScrollView(context).apply { addView(list) }
+        val content = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(TextView(context).apply { text = "SAVED REPOSITORIES"; textSize = 13f; setTextColor(0xFF21D18B.toInt()) })
+        repoList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(repoList)
+        content.addView(TextView(context).apply { text = "PROVIDER CATALOG • METADATA ONLY"; textSize = 13f; setTextColor(0xFF21D18B.toInt()) })
+        providerList = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        content.addView(providerList)
+        val scroll = ScrollView(context).apply { addView(content) }
         root.addView(status)
         root.addView(actions)
         root.addView(scroll, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f))
         dialog = AlertDialog.Builder(context).setTitle("Provider Repository Manager")
             .setView(root).setNegativeButton("CLOSE", null).create()
+        dialog.setOnDismissListener { executor.shutdownNow() }
         dialog.show()
         dialog.window?.setLayout((context.resources.displayMetrics.widthPixels * 0.94f).toInt(), (context.resources.displayMetrics.heightPixels * 0.82f).toInt())
         renderRepos()
@@ -93,13 +101,14 @@ class RepositoryManagerDialog(private val context: Context) {
             .setPositiveButton("ADD") { _, _ ->
                 val n = name.text.toString().trim()
                 val u = url.text.toString().trim()
-                if (n.isBlank() || !u.startsWith("https://")) {
-                    status.text = "Enter a name and a valid HTTPS manifest URL."
-                } else {
+                try {
+                    require(n.isNotBlank()) { "Enter a repository name." }
+                    validateHttpsUrl(u)
                     repos[n] = u
                     save()
-                    renderRepos()
-                    loadRepository(n, u)
+                    refreshAll()
+                } catch (e: Exception) {
+                    status.text = e.message ?: "Invalid repository URL."
                 }
             }.setNegativeButton("CANCEL", null).show()
     }
@@ -112,6 +121,7 @@ class RepositoryManagerDialog(private val context: Context) {
         executor.execute {
             var loaded = 0
             val errors = mutableListOf<String>()
+            val discovered = mutableListOf<Provider>()
             snapshot.forEach { (name, manifestUrl) ->
                 try {
                     val manifest = JSONObject(readHttps(manifestUrl))
@@ -122,7 +132,7 @@ class RepositoryManagerDialog(private val context: Context) {
                         val array = JSONArray(readHttps(catalogUrl))
                         for (j in 0 until array.length()) {
                             val item = array.optJSONObject(j) ?: continue
-                            providers.add(Provider(
+                            discovered.add(Provider(
                                 item.optString("name", item.optString("internalName", "Unknown provider")),
                                 item.optString("description", ""),
                                 item.optString("language", "—"),
@@ -154,7 +164,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 val found = mutableListOf<Provider>()
                 for (i in 0 until pluginLists.length()) {
                     val catalogUrl = pluginLists.optString(i)
-                    if (!catalogUrl.startsWith("https://")) continue
+                    validateHttpsUrl(catalogUrl)
                     val array = JSONArray(readHttps(catalogUrl))
                     for (j in 0 until array.length()) {
                         val item = array.optJSONObject(j) ?: continue
@@ -219,8 +229,8 @@ class RepositoryManagerDialog(private val context: Context) {
 
 
     private fun renderRepos() {
-        if (!::list.isInitialized) return
-        list.removeAllViews()
+        if (!::repoList.isInitialized) return
+        repoList.removeAllViews()
         repos.forEach { (name, address) ->
             val row = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -249,7 +259,7 @@ class RepositoryManagerDialog(private val context: Context) {
                     renderProviders()
                 }
             })
-            list.addView(row)
+            repoList.addView(row)
         }
     }
 
@@ -276,9 +286,9 @@ class RepositoryManagerDialog(private val context: Context) {
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
-            list.addView(card)
+            providerList.addView(card)
         }
-        if (providers.isEmpty()) list.addView(TextView(context).apply {
+        if (providers.isEmpty()) providerList.addView(TextView(context).apply {
             text = "No providers loaded yet. Check repository URLs or refresh."
             setTextColor(Color.LTGRAY)
         })
