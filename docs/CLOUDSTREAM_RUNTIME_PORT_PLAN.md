@@ -70,6 +70,14 @@ The source-level follow-up confirms several implementation constraints that shou
 - The upstream manager uses `PathClassLoader(filePath, context.classLoader)` and reflective loading of `manifest.pluginClassName`, then tracks plugin instances, URLs, classloaders, and persistent plugin records. A safe port needs explicit install/update rollback, classloader ownership, registration rollback if `load()` fails, `beforeUnload()` handling, and restart behavior. Classloader unloading is not guaranteed merely by dropping a reference; do not promise hot-unload without testing.
 - The upstream loader also imports CloudStream application-specific state and UI classes (for example `CloudStreamApp`, `MainActivity`, `R`, repository storage, notifications, and provider settings). Those are not part of the standalone provider contract and must not be copied as-is into UNIQUE PLAYER.
 
+### Provider calls and playback metadata that must not be dropped
+
+The public provider contract also includes `quickSearch(query)`, `extractorVerifierJob(extractorData)`, and `getVideoInterceptor(extractorLink)`. The verifier is relevant to expiring streams that need periodic keep-alive/polling. The interceptor hook can affect the HTTP request used by Media3 and cannot be represented by a URL/header-only handoff in every case.
+
+The upstream `ExtractorLink` model carries at least source/name, URL, referer, quality, headers, optional extractor data, stream type, and separate audio tracks. Its stream type distinguishes video, HLS/M3U8, DASH, torrent and magnet. The current UNIQUE PLAYER handoff preserves URL, headers, optional MIME type and title, but does not yet carry quality, extractor-verifier state, OkHttp interceptor behavior, separate audio tracks, or torrent/magnet semantics. These need an explicit mapping decision before claiming full provider compatibility. Subtitle callbacks also need a defined subtitle format/language mapping into Media3's subtitle configuration.
+
+A first working slice should deliberately scope itself to direct HTTP(S) video/HLS/DASH links and subtitles that Media3 can consume, and should report unsupported link types instead of silently trying to play them. A later phase can add verifier jobs, interceptor bridging, alternate audio and additional source types.
+
 ### Dependency and API compatibility implications
 
 The upstream `:library` is a Kotlin Multiplatform project. Its Android/JVM source sets include shared provider API code plus networking, HTML parsing, JSON, serialization, date/time, coroutines, JavaScript/Rhino, TMDB and cryptography dependencies; the JVM-common source set also declares NewPipe Extractor and Kotlin reflection. A provider package compiled against CloudStream's exact package names and method descriptors can fail at class verification or invocation if any referenced type, annotation, overload, or dependency is missing—even when a particular provider never uses that method at runtime.
