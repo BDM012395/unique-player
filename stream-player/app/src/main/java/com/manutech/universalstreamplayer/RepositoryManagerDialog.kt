@@ -132,6 +132,11 @@ class RepositoryManagerDialog(private val context: Context) {
                         val array = JSONArray(readHttps(catalogUrl))
                         for (j in 0 until array.length()) {
                             val item = array.optJSONObject(j) ?: continue
+                            val providerUrl = item.optString("url", "").trim()
+                            // Provider package URLs are displayed only; still validate them before
+                            // retaining metadata so a malformed or non-HTTPS link is never surfaced
+                            // as an installable provider in the UI.
+                            validateHttpsUrl(providerUrl)
                             discovered.add(Provider(
                                 item.optString("name", item.optString("internalName", "Unknown provider")),
                                 item.optString("description", ""),
@@ -139,7 +144,7 @@ class RepositoryManagerDialog(private val context: Context) {
                                 item.optJSONArray("tvTypes")?.join(", ") ?: "—",
                                 item.optString("version", "—"),
                                 name,
-                                item.optString("url", ""),
+                                providerUrl,
                                 item.optInt("status", 0)
                             ))
                         }
@@ -170,10 +175,12 @@ class RepositoryManagerDialog(private val context: Context) {
                     val array = JSONArray(readHttps(catalogUrl))
                     for (j in 0 until array.length()) {
                         val item = array.optJSONObject(j) ?: continue
+                        val providerUrl = item.optString("url", "").trim()
+                        validateHttpsUrl(providerUrl)
                         found.add(Provider(item.optString("name", item.optString("internalName", "Unknown")),
                             item.optString("description", ""), item.optString("language", "—"),
                             item.optJSONArray("tvTypes")?.join(", ") ?: "—", item.optString("version", "—"),
-                            name, item.optString("url", ""), item.optInt("status", 0)))
+                            name, providerUrl, item.optInt("status", 0)))
                     }
                 }
                 providers.removeAll { it.repository == name }
@@ -279,7 +286,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 setTextColor(Color.WHITE)
             })
             card.addView(TextView(context).apply {
-                text = "${provider.repository} • ${provider.language} • v${provider.version}\n${provider.types}\n${provider.description}\nNot installed • not executable"
+                text = "${provider.repository} • ${provider.language} • v${provider.version}\n${provider.types}\n${provider.description}\nNot installed • not executable\nPackage URL validated (HTTPS)"
                 textSize = 11f
                 setTextColor(Color.LTGRAY)
             })
