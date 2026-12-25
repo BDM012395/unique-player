@@ -13,6 +13,7 @@ class Overlay(unittest.TestCase):
    put(c,"app/src/main/AndroidManifest.xml",f'<manifest xmlns:android="{A}"><uses-permission android:name="android.permission.INTERNET"/><application android:usesCleartextTraffic="true"><activity android:name=".ui.account.AccountSelectActivity" android:exported="true"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter><intent-filter><action android:name="android.intent.action.VIEW"/></intent-filter></activity></application></manifest>')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",'import com.lagradost.cloudstream3.actions.temp.ViewM3U8Action\n        // Always Ask option\n        AlwaysAskAction(),')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",'class AccountSelectActivity')
+   put(c,"app/src/main/java/com/lagradost/cloudstream3/ui/settings/extensions/PluginsFragment.kt",'downloadAllButton?.isVisible = BuildConfig.DEBUG')
    put(c,"app/src/main/res/layout/fragment_search.xml",'<FrameLayout>\n    <com.lagradost.cloudstream3.ui.AutofitRecyclerView')
    put(c,"app/src/main/res/layout/fragment_search_tv.xml",'<FrameLayout>\n    <com.lagradost.cloudstream3.ui.AutofitRecyclerView')
    put(c,"app/src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt",'    private const val GITHUB_USER_NAME = "recloudstream"\n    private const val GITHUB_REPO = "cloudstream"')
