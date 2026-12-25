@@ -54,7 +54,7 @@ def main():
     x=xml.read_text()
     x=once(x,'  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"',
       '  <Button android:id="@+id/cloudstream_button" android:layout_width="match_parent"\n'
-      '   android:layout_height="52dp" android:layout_marginTop="12dp" android:text="CLOUDSTREAM  •  EXTENSIONS & DISCOVER"\n'
+      '   android:layout_height="52dp" android:layout_marginTop="12dp" android:text="CLOUDSTREAM  •  EXTENSIONS &amp; DISCOVER"\n'
       '   android:textAllCaps="false" android:textColor="#FFFFFF" android:backgroundTint="#214B3B"/>\n'
       '  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"\n   android:text="ADVANCED"',
       "CloudStream home entry")
