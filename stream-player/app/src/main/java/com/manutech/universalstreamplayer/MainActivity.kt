@@ -474,7 +474,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(Button(this).apply {
             text = "SHARE APP"
             setOnClickListener {
-                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/UNIQUE-PLAYER-CLOUDSTREAM-1.10.85.apk"
+                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/UNIQUE-PLAYER-CLOUDSTREAM-1.10.86.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, "Unique Player")
