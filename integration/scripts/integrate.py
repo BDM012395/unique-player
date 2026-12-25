@@ -219,7 +219,7 @@ dependencies {
     }
 
 '''
-    updater_code = updater_code.substring(0, start) + fixed_release_update + updater_code.substring(end)
+    updater_code = updater_code[:start] + fixed_release_update + updater_code[end:]
     updater.write_text(updater_code)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
