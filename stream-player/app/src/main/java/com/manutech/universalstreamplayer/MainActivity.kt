@@ -2781,11 +2781,19 @@ class MainActivity : AppCompatActivity() {
                 url.setText(streamUri.toString())
                 setPlayerOnlyVisible(true)
                 isExternalPlayerOnly = true
+                val subtitleConfigurations = request.subtitles.map { subtitle ->
+                    MediaItem.SubtitleConfiguration.Builder(subtitle.validatedUri())
+                        .setMimeType(subtitle.resolvedMimeType())
+                        .setLanguage(subtitle.language?.takeIf { it.isNotBlank() })
+                        .setLabel(subtitle.label?.takeIf { it.isNotBlank() } ?: subtitle.language)
+                        .build()
+                }
                 play(
                     uri = streamUri,
-                    mimeOverride = request.mimeType?.takeIf { it.isNotBlank() },
-                    requestHeaders = request.headers,
-                    displayTitle = request.title?.takeIf { it.isNotBlank() }
+                    mimeOverride = request.resolvedMimeType(),
+                    requestHeaders = request.effectiveHeaders(),
+                    displayTitle = request.title?.takeIf { it.isNotBlank() },
+                    providerSubtitles = subtitleConfigurations
                 )
             } catch (e: Exception) {
                 status.text = "Provider stream rejected: ${e.message ?: "invalid stream"}"
@@ -2802,7 +2810,8 @@ class MainActivity : AppCompatActivity() {
         manifestDrmInfo: MpdDrmInfo? = null,
         mpdInspectionComplete: Boolean = false,
         incomingDrmInfo: IncomingDrmInfo? = null,
-        playbackGeneration: Int? = null
+        playbackGeneration: Int? = null,
+        providerSubtitles: List<MediaItem.SubtitleConfiguration> = emptyList()
     ) {
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
@@ -2870,7 +2879,8 @@ class MainActivity : AppCompatActivity() {
             segment.takeIf { it.isNotBlank() } ?: uri.host?.removePrefix("www.") ?: "Now Playing"
         }
         val item = MediaItem.Builder().setUri(uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(resolvedTitle).build()).apply {
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(resolvedTitle).build())
+            .setSubtitleConfigurations(providerSubtitles).apply {
             if (mime != null) setMimeType(mime)
             val uuid = if (inlineClearKey != null) null else selectedDrmUuid
             val license = selectedLicenseUrl
