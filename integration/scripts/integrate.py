@@ -280,6 +280,53 @@ dependencies {
     search_vm = app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt"
     vm_code = search_vm.read_text()
 
+    upstream_block = """                repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }.amap { a -> // Parallel
+                    val search = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    if (currentSearchIndex != currentIndex) return@amap
+                    if (search is Resource.Success) {
+                        val searchValue = search.value
+                        expandableSearches[a.name] =
+                            ExpandableSearchList(searchValue.items, 1, searchValue.hasNext)
+                    }
+
+                    _currentSearch.postValue(expandableSearches)
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext // this should prevent rewrite of existing data bug
+
+                _currentSearch.postValue(expandableSearches)
+                val list = bundleSearch(expandableSearches)
+
+                _searchResponse.postValue(Resource.Success(list))"""
+    intermediate_block = """                val activeRepos = repos.filter { a ->
+                    (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
+                }
+                val providerResults = activeRepos.amap { a ->
+                    val result = if (isQuickSearch) a.quickSearch(query) else a.search(query, 1)
+                    a to result
+                }
+
+                if (currentSearchIndex != currentIndex) return@withContext
+
+                // Shared map is updated only here, never by parallel provider workers.
+                expandableSearches.clear()
+                providerResults.forEach { (provider, result) ->
+                    if (result is Resource.Success) {
+                        val value = result.value
+                        val uniqueItems = value.items.distinctBy { it.url }
+                        if (uniqueItems.isNotEmpty()) {
+                            expandableSearches[provider.name] =
+                                ExpandableSearchList(uniqueItems, 1, value.hasNext)
+                        }
+                    }
+                }
+
+                _currentSearch.postValue(expandableSearches.toMap())
+                val list = bundleSearch(expandableSearches)
+                _searchResponse.postValue(Resource.Success(list))"""
+    vm_code = once(vm_code, upstream_block, intermediate_block, "Concurrent provider search aggregation")
     old_block = """                val activeRepos = repos.filter { a ->
                     (ignoreSettings || (providersActive.isEmpty() || providersActive.contains(a.name))) && (!isQuickSearch || a.hasQuickSearch)
                 }
