@@ -474,7 +474,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(Button(this).apply {
             text = "SHARE APP"
             setOnClickListener {
-                val downloadLink = "https://github.com/BDM012395/Universal-Player-Updates/releases/latest/download/Universal-Player.apk"
+                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/UNIQUE-PLAYER-CLOUDSTREAM-1.10.85.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, "Unique Player")
@@ -506,7 +506,7 @@ class MainActivity : AppCompatActivity() {
             var connection: java.net.HttpURLConnection? = null
             try {
                 // Use GitHub Contents API instead of raw CDN, which served stale latest.json.
-                val endpoint = "https://api.github.com/repos/BDM012395/Universal-Player-Updates/contents/latest.json?ref=main&nocache=" + System.currentTimeMillis()
+                val endpoint = "https://api.github.com/repos/BDM012395/Universal-Player-Updates/contents/advanced-latest.json?ref=main&nocache=" + System.currentTimeMillis()
                 connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     instanceFollowRedirects = true
