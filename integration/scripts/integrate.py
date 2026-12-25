@@ -6,8 +6,8 @@ from pathlib import Path
 
 PKG = "com.manutech.universalstreamplayer"
 APP_ID = "com.manutech.uniqueplayer"
-APP_VERSION_CODE = 131
-APP_VERSION_NAME = "1.10.91"
+APP_VERSION_CODE = 132
+APP_VERSION_NAME = "1.10.92"
 ANDROID = "http://schemas.android.com/apk/res/android"
 TOOLS = "http://schemas.android.com/tools"
 
@@ -239,6 +239,17 @@ dependencies {
       '                val showHistory = newText.isBlank()',
       '                binding.searchRoot.findViewById<TextView>(R.id.search_status).isVisible = false\n                val showHistory = newText.isBlank()',
       "Hide search status while editing query")
+    # Always show the official provider-by-provider result layout, and search every
+    # enabled provider matching the user's preferred media types. This avoids a
+    # saved single-provider filter hiding the other installed providers.
+    search_code = once(search_code,
+      '            providersActive = notFilteredBySelectedTypes.filter { (_, types) ->\\n                    types?.any { selectedSearchTypes.contains(it) } == true\\n                }.ifEmpty { notFilteredBySelectedTypes }.map { it.first }.toSet()',
+      '            providersActive = notFilteredBySelectedTypes.map { it.first }.toSet()',
+      "Search all enabled providers")
+    search_code = once(search_code,
+      '        val isAdvancedSearch = settingsManager?.getBoolean("advanced_search", true) ?: true',
+      '        val isAdvancedSearch = true // Always show provider-by-provider results, like official CloudStream',
+      "Always show provider result sections")
     search_fragment.write_text(search_code)
 
     # Search providers concurrently, but merge results on the parent coroutine.
