@@ -60,13 +60,11 @@ jobs:
           tag_name: cloudstream-v1.10.91
           name: UNIQUE PLAYER CloudStream v1.10.91
           body: Signed UNIQUE PLAYER v1.10.91 update with integrated CloudStream runtime and corrected release version metadata.
-          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.90.apk
+          files: UNIQUE-PLAYER-CLOUDSTREAM-1.10.91.apk
           fail_on_unmatched_files: true
       - uses: actions/upload-artifact@v4
         with:
           name: UNIQUE-PLAYER-CLOUDSTREAM-SIGNED-APK
-          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.90.apk
+          path: UNIQUE-PLAYER-CLOUDSTREAM-1.10.91.apk
           if-no-files-found: error
           retention-days: 14
-
-# trigger validation after syntax repair
