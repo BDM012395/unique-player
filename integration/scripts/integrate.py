@@ -165,9 +165,13 @@ dependencies {
     updater = app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt"
     updater_code = updater.read_text()
     updater_code = once(updater_code,
-      '    private const val GITHUB_USER_NAME = "recloudstream"\n    private const val GITHUB_REPO = "cloudstream"',
-      '    private const val GITHUB_USER_NAME = "BDM012395"\n    private const val GITHUB_REPO = "unique-player"',
-      "Route in-app updates to UNIQUE PLAYER releases")
+      'private const val GITHUB_USER_NAME = "recloudstream"',
+      'private const val GITHUB_USER_NAME = "BDM012395"',
+      "Route in-app update owner to UNIQUE PLAYER")
+    updater_code = once(updater_code,
+      'private const val GITHUB_REPO = "cloudstream"',
+      'private const val GITHUB_REPO = "unique-player"',
+      "Route in-app update repository to UNIQUE PLAYER")
     updater.write_text(updater_code)
 
     # CloudStream action is app-level so the extension runtime and extractor registry stay intact.
