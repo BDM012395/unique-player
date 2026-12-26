@@ -149,3 +149,45 @@ The version-pinned provider-facing API and model inventory, including the v4.8.0
 ## Status
 
 This document records a source-level compatibility assessment and implementation plan. It is not evidence of a compiled runtime, installed extension, successful provider playback, or device testing.
+
+
+### External runtime artifact candidate audit (2026-12-26)
+
+A second-party Android implementation was inspected as a possible shortcut. Its
+repository publishes an AAR named
+`cloudstream-runtime-api-4.8.0-3496e5f.aar`, with a recorded SHA-256 of
+`b67a4384bea1f4072123b86c5f164471422d9c6c12845d5067f12db44674d427`.
+Its NOTICE pins that binary to upstream CloudStream commit
+`3496e5f8d2ebae4c1b5bdf264782f58375c1eb06` (CloudStream 4.8.0 / library
+1.0.1). UNIQUE PLAYER's selected v4.8.0 source baseline is commit
+`3796406e636356f556c16e04e1da4e37d6a19038`. These are different source
+commits. The AAR's own integrity hash proves which binary was downloaded; it
+does not prove ABI equivalence with the selected commit or with UNIQUE
+PLAYER's Kotlin/Android toolchain.
+
+That implementation also relies on a substantial Android host compatibility
+surface (including CloudStream application/context classes, plugin manager,
+repository manager, HTTP challenge helpers and persistent data-store classes)
+in addition to the API AAR. Copying only the AAR or its PathClassLoader code
+would leave providers with unresolved host references. Its runtime source and
+binary are GPL-3.0; any reuse would require a deliberate source/license review
+and attribution, not just copying a compiled artifact.
+
+**Decision:** do not import this AAR or its runtime source into UNIQUE PLAYER
+as a claimed v4.8.0-compatible runtime. Keep it as an architectural reference
+only. Before using any binary, build a small real provider fixture against the
+exact pinned API and compare the required class/method descriptors, then run
+that fixture through the actual host classloader. No such compatibility test
+has yet passed.
+
+### Build-toolchain gate
+
+The current UNIQUE PLAYER module is pinned to AGP 8.7.3 and Kotlin 2.0.21.
+The inspected CloudStream v4.8.0 source tree declares AGP 9.1.1 and Kotlin
+2.3.20, plus newer compile SDK and Media3 versions. A library built with that
+newer Kotlin compiler cannot be assumed consumable by the older Kotlin 2.0.21
+compiler. A broad toolchain upgrade would also affect the existing player
+module and its signing/build pipeline. Do not change AGP, Kotlin, Gradle
+wrapper, Media3, or signing configuration as an incidental part of adding the
+runtime; first establish the smallest reproducible compatibility build in an
+isolated module and verify it before integrating it into the app.
