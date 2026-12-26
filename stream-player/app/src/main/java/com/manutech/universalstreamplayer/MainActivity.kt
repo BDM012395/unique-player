@@ -2783,6 +2783,14 @@ class MainActivity : AppCompatActivity() {
                 url.setText(streamUri.toString())
                 setPlayerOnlyVisible(true)
                 isExternalPlayerOnly = true
+                val subtitleHeaderEntries = request.subtitles
+                    .filter { it.headers.isNotEmpty() }
+                    .map { it.validatedUri().toString() to it.headers }
+                require(subtitleHeaderEntries.groupBy { it.first }.values.all { entries ->
+                    entries.map { it.second }.distinct().size == 1
+                }) {
+                    "The same subtitle URL was returned with conflicting authentication headers."
+                }
                 val subtitleConfigurations = request.subtitles.map { subtitle ->
                     MediaItem.SubtitleConfiguration.Builder(subtitle.validatedUri()).apply {
                         setMimeType(subtitle.resolvedMimeType())
@@ -2797,9 +2805,7 @@ class MainActivity : AppCompatActivity() {
                     requestHeaders = request.effectiveHeaders(),
                     displayTitle = request.title?.takeIf { it.isNotBlank() },
                     providerSubtitles = subtitleConfigurations,
-                    providerSubtitleHeaders = request.subtitles
-                        .filter { it.headers.isNotEmpty() }
-                        .associate { it.validatedUri().toString() to it.headers }
+                    providerSubtitleHeaders = subtitleHeaderEntries.toMap()
                 )
             } catch (e: Exception) {
                 status.text = "Provider stream rejected: ${e.message ?: "invalid stream"}"
