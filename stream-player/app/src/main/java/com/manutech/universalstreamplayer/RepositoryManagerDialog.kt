@@ -363,10 +363,14 @@ class RepositoryManagerDialog(private val context: Context) {
         }
         status.text = "Downloading and verifying ${provider.name}…"
         executor.execute {
-            val temp = java.io.File(destination.parentFile, destination.name + ".part")
+            var temp: java.io.File? = null
+            var backup: java.io.File? = null
             try {
                 validateHttpsUrl(provider.downloadUrl)
-                destination.parentFile?.mkdirs()
+                val parent = destination.parentFile
+                    ?: throw IllegalStateException("Package destination has no parent directory")
+                require(parent.exists() || parent.mkdirs()) { "Could not create package directory" }
+                temp = java.io.File.createTempFile(destination.name + ".", ".part", parent)
                 val connection = URL(provider.downloadUrl).openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
                 connection.readTimeout = 30000
@@ -380,7 +384,7 @@ class RepositoryManagerDialog(private val context: Context) {
                     val digest = java.security.MessageDigest.getInstance("SHA-256")
                     var total = 0L
                     connection.inputStream.use { input ->
-                        temp.outputStream().buffered().use { output ->
+                        temp!!.outputStream().buffered().use { output ->
                             val buffer = ByteArray(16384)
                             while (true) {
                                 val count = input.read(buffer)
@@ -395,16 +399,32 @@ class RepositoryManagerDialog(private val context: Context) {
                     require(total == provider.fileSize) { "Downloaded package is incomplete" }
                     val actualHash = "sha256-" + digest.digest().joinToString("") { "%02x".format(it) }
                     require(actualHash.equals(provider.fileHash, ignoreCase = true)) { "SHA-256 verification failed" }
-                    validateCloudStreamPackage(temp)
-                    if (destination.exists()) destination.delete()
-                    require(temp.renameTo(destination)) { "Could not save verified package" }
+                    validateCloudStreamPackage(temp!!)
+                    // Preserve any previously staged package until the new verified
+                    // archive is safely moved into place. Roll back if the final rename fails.
+                    if (destination.exists()) {
+                        backup = java.io.File.createTempFile(destination.name + ".", ".bak", parent)
+                        require(backup!!.delete() && destination.renameTo(backup!!)) {
+                            "Could not preserve the previously downloaded package"
+                        }
+                    }
+                    if (!temp!!.renameTo(destination)) {
+                        backup?.takeIf { it.exists() }?.renameTo(destination)
+                        throw IllegalStateException("Could not save verified package")
+                    }
+                    temp = null
+                    backup?.delete()
+                    backup = null
                     runOn {
                         status.text = "${provider.name}: package downloaded and verified. Runtime is not enabled yet."
                         renderProviders()
                     }
                 } finally { connection.disconnect() }
             } catch (e: Exception) {
-                temp.delete()
+                temp?.delete()
+                backup?.takeIf { it.exists() }?.let { saved ->
+                    if (!destination.exists()) saved.renameTo(destination) else saved.delete()
+                }
                 runOn { status.text = "${provider.name}: download rejected — ${e.message ?: "verification error"}" }
             }
         }
