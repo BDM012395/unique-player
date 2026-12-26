@@ -417,6 +417,7 @@ class RepositoryManagerDialog(private val context: Context) {
     private fun validateCloudStreamPackage(file: java.io.File) {
         val seen = HashSet<String>()
         var manifestBytes: ByteArray? = null
+        var hasClassesDex = false
         var entryCount = 0
         var expandedBytes = 0L
         java.util.zip.ZipInputStream(file.inputStream().buffered()).use { zip ->
@@ -431,6 +432,7 @@ class RepositoryManagerDialog(private val context: Context) {
                     "Package contains an unsafe ZIP entry path"
                 }
                 require(seen.add(name)) { "Package contains duplicate ZIP entries" }
+                if (name == "classes.dex") hasClassesDex = true
                 if (!entry.isDirectory) {
                     val isManifest = name == "manifest.json"
                     val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
@@ -456,6 +458,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 zip.closeEntry()
             }
         }
+        require(hasClassesDex) { "CloudStream classes.dex is missing" }
         val rawManifest = manifestBytes ?: throw IllegalArgumentException("CloudStream manifest.json is missing")
         val manifest = JSONObject(String(rawManifest, Charsets.UTF_8))
         val pluginClass = manifest.optString("pluginClassName", "").trim()
