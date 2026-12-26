@@ -72,7 +72,7 @@ v4.8.0 `ExtractorLink` includes:
 
 ### Subtitles and audio
 
-`SubtitleFile` contains `lang`, `url`, and nullable `headers`; language tags are derived through `langTag`. UNIQUE PLAYER's `ProviderSubtitle` now preserves subtitle request headers and validates header names/values, but the current Media3 handoff cannot apply per-subtitle headers. The playback entry point therefore fails closed when any provider subtitle has non-empty headers, rather than silently requesting a protected subtitle without authentication. Providers using such subtitles remain unsupported until a per-subtitle data-source path is implemented.
+`SubtitleFile` contains `lang`, `url`, and nullable `headers`; language tags are derived through `langTag`. UNIQUE PLAYER's `ProviderSubtitle` now preserves subtitle request headers and validates header names/values, but the host now routes per-subtitle headers through a Media3 ResolvingDataSource resolver keyed by the exact subtitle URI. These headers are applied to the matching subtitle DataSpec only; unrelated media requests retain the stream's normal headers. This implementation still needs compile-time and device verification.
 
 `AudioFile` carries a URL and optional request headers. UNIQUE PLAYER's current provider handoff does not carry separate audio tracks. Do not claim alternate-audio compatibility until this is implemented and tested.
 
@@ -121,7 +121,7 @@ Before loading third-party code in the app:
 3. Verify manifest parsing and reflective class loading on Android API 23+.
 4. Verify plugin `load()`, provider registration, every implemented provider call, callback collection, exception/cancellation handling, and `beforeUnload()`.
 5. Verify at least one real search/detail/link-resolution path, including headers, referer, subtitles and link-type mapping.
-6. Explicitly test unsupported features (subtitle headers, alternate audio, interceptors, verifier jobs, torrent/magnet) and ensure they fail visibly rather than silently dropping metadata.
+6. Explicitly test unsupported features (alternate audio, interceptors, verifier jobs, torrent/magnet) and ensure they fail visibly rather than silently dropping metadata.
 7. Only then connect the runtime to the existing Media3 playback path.
 
 ## Current UNIQUE PLAYER status
