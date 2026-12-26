@@ -36,6 +36,8 @@ def main():
       app/"src/main/java/com/lagradost/cloudstream3/ui/player/CS3IPlayer.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchFragment.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt",
+      app/"src/main/res/layout/fragment_search.xml",
+      app/"src/main/res/layout/fragment_search_tv.xml",
       app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt",
       player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
       player/"src/main/res/layout/activity_main.xml",
