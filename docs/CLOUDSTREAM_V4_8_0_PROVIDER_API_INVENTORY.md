@@ -139,3 +139,68 @@ The repository browser, verified package staging and local catalog filter exist 
 - [CloudStream v4.8.0 ExtractorApi.kt](https://github.com/recloudstream/cloudstream/blob/v4.8.0/library/src/commonMain/kotlin/com/lagradost/cloudstream3/utils/ExtractorApi.kt)
 - [CloudStream v4.8.0 BasePlugin.kt](https://github.com/recloudstream/cloudstream/blob/v4.8.0/library/src/commonMain/kotlin/com/lagradost/cloudstream3/plugins/BasePlugin.kt)
 - [CloudStream v4.8.0 source tag](https://github.com/recloudstream/cloudstream/tree/v4.8.0)
+
+
+## Follow-up source inspection: why a small hand-copied API module is not buildable
+
+The pinned upstream source was reopened at commit
+`3796406e636356f556c16e04e1da4e37d6a19038`:
+
+- `BasePlugin.kt` imports Jackson `JsonProperty`, CloudStream `APIHolder`
+  and `MainAPI`, CloudStream `ExtractorApi`, `com.lagradost.api.Log`,
+  the global `extractorApis` registry, and kotlinx serialization annotations.
+  Its registration methods mutate those registries and stamp the provider's
+  `sourcePlugin` from `filename`.
+- `MainAPI.kt` directly imports Jackson databind and Kotlin module, CloudStream
+  MVVM helpers, sync-provider types, the broad `utils.*` surface, CloudStream
+  JSON helpers and coroutine utilities, subtitle-language conversion, NiceHttp
+  request-body types, Ktor URL types, OkHttp interceptors, kotlinx-datetime,
+  kotlinx-serialization, Kotlin Base64, and Kotlin time APIs. It also declares
+  the process-wide `APIHolder` and its atomic provider lists/maps.
+- `ExtractorApi.kt` is not a small abstract callback class: it imports the
+  built-in CloudStream extractor catalogue (a large number of concrete
+  extractor implementations), Ksoup, CloudStream HTTP app state, audio and
+  subtitle models, and shared provider utilities.
+
+This confirms that copying only `MainAPI.kt`, `BasePlugin.kt` and a few model
+classes into a new UNIQUE PLAYER package would not form the exact ABI. It
+would either fail compilation, expose unresolved descriptors when a provider
+class is verified, or require stubs that silently differ from upstream behavior.
+In particular, the global provider/extractor registries and the CloudStream
+HTTP `app` singleton are not optional details: provider bytecode can link to
+them even before a particular method is called.
+
+## Buildable compatibility strategy
+
+The only defensible first build target is the complete upstream `:library`
+module pinned to the exact source commit, not a hand-written subset. Its
+published Gradle configuration declares a Kotlin Multiplatform Android/JVM
+library with the upstream plugin and dependency catalog. The host integration
+should therefore be prototyped in a separate Gradle included build or isolated
+sample app first, using the upstream wrapper/toolchain and exact commit. That
+sample must:
+
+1. compile the exact upstream library without changing UNIQUE PLAYER's AGP,
+   Kotlin, Media3 or signing configuration;
+2. compile a tiny test extension against the library's published extension
+   API, using the exact package names and a `BasePlugin` subclass;
+3. package the fixture as a `.cs3` with a root manifest and DEX;
+4. load it in an Android instrumentation/host test with the intended parent
+   classloader and prove that the plugin registers one `MainAPI`;
+5. invoke `search`, `load`, and `loadLinks` and assert that emitted link
+   headers, referer, type and subtitle callbacks survive conversion to the
+   UNIQUE PLAYER handoff contract.
+
+A compile-only JVM test is not enough: Android `PathClassLoader`, DEX
+verification, resources, Android framework references and the actual parent
+classloader are part of the runtime contract. The test fixture must be
+built by the same Kotlin compiler/API baseline as the extension ecosystem.
+
+## Current integration decision
+
+No source module or binary runtime is being added to the production app until
+the isolated fixture passes. The existing app currently has only a staging
+and validation path for `.cs3` packages and the final Media3 handoff contract;
+it does not yet have the API implementation needed to load providers. Keep
+the repository browser's status text explicit that staged packages are not
+installed or executable.
