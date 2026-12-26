@@ -113,6 +113,11 @@ The inspected MainAPI source defines `Prerelease`, `InternalAPI`, `UnsafeSSL`, a
 
 Kotlin suspend methods compile to JVM methods with continuation parameters. Matching only their Kotlin source spelling is insufficient: the fixture must compile against the host API and inspect/invoke the resulting JVM descriptors with the same Kotlin compiler/metadata expectations as the pinned provider.
 
+## Package archive validation implemented in the host branch
+
+The repository manager now performs non-executing validation of downloaded `.cs3` ZIP archives after size and SHA-256 verification. It requires a root-level `manifest.json`, validates `pluginClassName` as a qualified Java/Kotlin class name, accepts `version` as optional (matching the upstream manifest model), validates `requiresResources` when present, rejects duplicate and unsafe ZIP entry paths, and applies entry-count, manifest-size, and expanded-byte limits.
+
+This is deliberately not described as plugin installation or compatibility verification. It does not instantiate the plugin class, verify its superclass or method descriptors, extract resources, resolve dependencies, or execute provider code. The runtime compatibility fixture below remains a separate mandatory gate.
 ## Compatibility fixture acceptance criteria
 
 Before loading third-party code in the app:
