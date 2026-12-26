@@ -462,7 +462,10 @@ class RepositoryManagerDialog(private val context: Context) {
         require(pluginClass.matches(Regex("^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+$"))) {
             "Plugin manifest has an invalid pluginClassName"
         }
-        require(manifest.optInt("version", -1) >= 0) { "Plugin manifest has no valid version" }
+        val declaredVersion = manifest.opt("version")
+        require(declaredVersion == null || (declaredVersion is Number && declaredVersion.toInt() >= 0)) {
+            "Plugin manifest has an invalid version"
+        }
         require(manifest.opt("requiresResources") == null ||
             manifest.opt("requiresResources") is Boolean) {
             "Plugin manifest has an invalid requiresResources value"
