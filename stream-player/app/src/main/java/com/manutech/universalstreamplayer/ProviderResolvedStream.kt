@@ -16,7 +16,7 @@ data class ProviderSubtitle(
     val language: String? = null,
     val label: String? = null,
     val mimeType: String? = null,
-    /** CloudStream SubtitleFile.headers; the current Media3 handoff rejects non-empty values. */
+    /** CloudStream SubtitleFile.headers; applied to matching subtitle requests through Media3's resolving data source. */
     val headers: Map<String, String> = emptyMap()
 ) {
     fun validatedUri(): Uri {
