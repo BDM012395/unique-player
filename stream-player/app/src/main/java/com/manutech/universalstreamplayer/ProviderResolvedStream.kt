@@ -15,7 +15,9 @@ data class ProviderSubtitle(
     val url: String,
     val language: String? = null,
     val label: String? = null,
-    val mimeType: String? = null
+    val mimeType: String? = null,
+    /** CloudStream SubtitleFile.headers; the current Media3 handoff rejects non-empty values. */
+    val headers: Map<String, String> = emptyMap()
 ) {
     fun validatedUri(): Uri {
         val uri = Uri.parse(url.trim())
@@ -23,6 +25,12 @@ data class ProviderSubtitle(
             "Provider subtitle URL must use HTTP or HTTPS"
         }
         require(!uri.host.isNullOrBlank()) { "Provider subtitle URL has no host" }
+        require(headers.keys.none { it.isBlank() || it.contains('\\n') || it.contains('\\r') }) {
+            "Provider subtitle contains an invalid HTTP header name"
+        }
+        require(headers.values.none { it.contains('\\n') || it.contains('\\r') }) {
+            "Provider subtitle contains an invalid HTTP header value"
+        }
         return uri
     }
 
