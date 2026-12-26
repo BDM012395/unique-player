@@ -318,16 +318,23 @@ class RepositoryManagerDialog(private val context: Context) {
                 setTextColor(Color.LTGRAY)
             })
             val packageKey = provider.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
-            // The same internalName may exist in different repositories. Keep each
-            // repository's verified package in its own stable app-private directory.
+            val versionKey = provider.version.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(40)
+            val hashKey = provider.fileHash.removePrefix("sha256-").take(12).lowercase()
+            // Keep repository, internal name, version and content hash in the path.
+            // A refreshed provider version must not be mistaken for an already
+            // staged older package, and two repositories must never overwrite each other.
             val repositoryKey = java.security.MessageDigest.getInstance("SHA-256")
                 .digest(provider.repository.toByteArray(Charsets.UTF_8))
                 .take(8).joinToString("") { "%02x".format(it) }
-            val stagedFile = java.io.File(context.filesDir, "provider_packages/$repositoryKey/$packageKey.cs3")
+            val stagedFile = java.io.File(
+                context.filesDir,
+                "provider_packages/$repositoryKey/${packageKey}_${versionKey}_${hashKey}.cs3"
+            )
             val packageButton = Button(context).apply {
-                text = if (stagedFile.exists()) "PACKAGE DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
+                text = if (stagedFile.exists()) "THIS VERSION DOWNLOADED • RUNTIME PENDING" else "DOWNLOAD VERIFIED PACKAGE"
                 isEnabled = provider.state != 0 && provider.fileSize in 1..MAX_PLUGIN_BYTES &&
-                    provider.fileHash.startsWith("sha256-", true) && provider.apiVersion == SUPPORTED_REPOSITORY_METADATA_API_VERSION && !stagedFile.exists()
+                    provider.fileHash.matches(Regex("(?i)^sha256-[0-9a-f]{64}$")) &&
+                    provider.apiVersion == SUPPORTED_REPOSITORY_METADATA_API_VERSION && !stagedFile.exists()
                 setOnClickListener { downloadVerifiedPackage(provider, stagedFile) }
             }
             card.addView(packageButton)
