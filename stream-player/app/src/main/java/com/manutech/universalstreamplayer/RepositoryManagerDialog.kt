@@ -395,6 +395,7 @@ class RepositoryManagerDialog(private val context: Context) {
                     require(total == provider.fileSize) { "Downloaded package is incomplete" }
                     val actualHash = "sha256-" + digest.digest().joinToString("") { "%02x".format(it) }
                     require(actualHash.equals(provider.fileHash, ignoreCase = true)) { "SHA-256 verification failed" }
+                    validateCloudStreamPackage(temp)
                     if (destination.exists()) destination.delete()
                     require(temp.renameTo(destination)) { "Could not save verified package" }
                     runOn {
@@ -408,6 +409,66 @@ class RepositoryManagerDialog(private val context: Context) {
             }
         }
     }
+    /**
+     * Performs bounded, non-executing inspection of the CloudStream .cs3 ZIP.
+     * This validates the v4.8.0 manifest shape only; it does not load classes,
+     * prove ABI compatibility, or make untrusted provider code safe to execute.
+     */
+    private fun validateCloudStreamPackage(file: java.io.File) {
+        val seen = HashSet<String>()
+        var manifestBytes: ByteArray? = null
+        var entryCount = 0
+        var expandedBytes = 0L
+        java.util.zip.ZipInputStream(file.inputStream().buffered()).use { zip ->
+            val buffer = ByteArray(8192)
+            while (true) {
+                val entry = zip.nextEntry ?: break
+                entryCount++
+                require(entryCount <= MAX_PACKAGE_ENTRIES) { "Package contains too many ZIP entries" }
+                val name = entry.name
+                require(name.isNotBlank() && !name.startsWith("/") && !name.startsWith("\\\\") &&
+                    !name.split('/').any { it == ".." } && !name.contains('\\')) {
+                    "Package contains an unsafe ZIP entry path"
+                }
+                require(seen.add(name)) { "Package contains duplicate ZIP entries" }
+                if (!entry.isDirectory) {
+                    val isManifest = name == "manifest.json"
+                    val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
+                    var entryBytes = 0L
+                    while (true) {
+                        val count = zip.read(buffer)
+                        if (count < 0) break
+                        entryBytes += count
+                        expandedBytes += count
+                        require(expandedBytes <= MAX_EXPANDED_PACKAGE_BYTES) {
+                            "Package expands beyond the allowed inspection limit"
+                        }
+                        if (isManifest) {
+                            require(entryBytes <= MAX_MANIFEST_BYTES) { "Plugin manifest is too large" }
+                            captured!!.write(buffer, 0, count)
+                        }
+                    }
+                    if (isManifest) {
+                        require(manifestBytes == null) { "Package contains multiple manifests" }
+                        manifestBytes = captured!!.toByteArray()
+                    }
+                }
+                zip.closeEntry()
+            }
+        }
+        val rawManifest = manifestBytes ?: throw IllegalArgumentException("CloudStream manifest.json is missing")
+        val manifest = JSONObject(String(rawManifest, Charsets.UTF_8))
+        val pluginClass = manifest.optString("pluginClassName", "").trim()
+        require(pluginClass.matches(Regex("^[A-Za-z_$][A-Za-z0-9_$]*(\\\\.[A-Za-z_$][A-Za-z0-9_$]*)+$"))) {
+            "Plugin manifest has an invalid pluginClassName"
+        }
+        require(manifest.optInt("version", -1) >= 0) { "Plugin manifest has no valid version" }
+        require(manifest.opt("requiresResources") == null ||
+            manifest.opt("requiresResources") is Boolean) {
+            "Plugin manifest has an invalid requiresResources value"
+        }
+    }
+
     private fun runOn(action: () -> Unit) {
         (context as? android.app.Activity)?.runOnUiThread {
             if (::dialog.isInitialized && dialog.isShowing) action()
@@ -417,6 +478,9 @@ class RepositoryManagerDialog(private val context: Context) {
     companion object {
         private const val MAX_RESPONSE_BYTES = 2 * 1024 * 1024
         private const val MAX_PLUGIN_BYTES = 50L * 1024L * 1024L
+        private const val MAX_PACKAGE_ENTRIES = 5000
+        private const val MAX_MANIFEST_BYTES = 64L * 1024L
+        private const val MAX_EXPANDED_PACKAGE_BYTES = 100L * 1024L * 1024L
         private const val SUPPORTED_REPOSITORY_METADATA_API_VERSION = 1
     }
 }
