@@ -44,6 +44,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
+import androidx.media3.datasource.DataSpec
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.ui.PlayerView
 import java.util.UUID
 import java.net.HttpURLConnection
@@ -2777,9 +2779,6 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             try {
                 val streamUri = request.validatedUri()
-                require(request.subtitles.none { it.headers.isNotEmpty() }) {
-                    "This player version cannot yet apply provider-specific subtitle headers; subtitle track rejected rather than loaded without authentication."
-                }
                 stopPreviousPlaybackForIncomingLink()
                 url.setText(streamUri.toString())
                 setPlayerOnlyVisible(true)
@@ -2797,7 +2796,10 @@ class MainActivity : AppCompatActivity() {
                     mimeOverride = request.resolvedMimeType(),
                     requestHeaders = request.effectiveHeaders(),
                     displayTitle = request.title?.takeIf { it.isNotBlank() },
-                    providerSubtitles = subtitleConfigurations
+                    providerSubtitles = subtitleConfigurations,
+                    providerSubtitleHeaders = request.subtitles
+                        .filter { it.headers.isNotEmpty() }
+                        .associate { it.validatedUri().toString() to it.headers }
                 )
             } catch (e: Exception) {
                 status.text = "Provider stream rejected: ${e.message ?: "invalid stream"}"
@@ -2815,7 +2817,8 @@ class MainActivity : AppCompatActivity() {
         mpdInspectionComplete: Boolean = false,
         incomingDrmInfo: IncomingDrmInfo? = null,
         playbackGeneration: Int? = null,
-        providerSubtitles: List<MediaItem.SubtitleConfiguration> = emptyList()
+        providerSubtitles: List<MediaItem.SubtitleConfiguration> = emptyList(),
+        providerSubtitleHeaders: Map<String, Map<String, String>> = emptyMap()
     ) {
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
@@ -2833,7 +2836,7 @@ class MainActivity : AppCompatActivity() {
                 val drmInfo = inspectMpdDrm(uri.toString(), requestHeaders)
                 runOnUiThread {
                     if (activeGeneration != playbackRequestGeneration || isFinishing || isDestroyed) return@runOnUiThread
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, providerSubtitles)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, providerSubtitles, providerSubtitleHeaders)
                 }
             }.start()
             return
@@ -2905,7 +2908,29 @@ class MainActivity : AppCompatActivity() {
         defaultHeaders.putAll(requestHeaders)
         val httpFactory = DefaultHttpDataSource.Factory()
             .setDefaultRequestProperties(defaultHeaders)
-        val dataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+        val baseDataSourceFactory = DefaultDataSource.Factory(this, httpFactory)
+        // Route subtitle-only authentication headers by exact subtitle URI. The
+        // stream's normal headers remain the defaults for every other media request.
+        val dataSourceFactory = if (providerSubtitleHeaders.isEmpty()) {
+            baseDataSourceFactory
+        } else {
+            ResolvingDataSource.Factory(
+                baseDataSourceFactory,
+                object : ResolvingDataSource.Resolver {
+                    override fun resolveDataSpec(dataSpec: DataSpec): DataSpec {
+                        val subtitleHeaders = providerSubtitleHeaders[dataSpec.uri.toString()]
+                            ?: return dataSpec
+                        val merged = dataSpec.httpRequestHeaders.toMutableMap()
+                        subtitleHeaders.forEach { (name, value) ->
+                            merged.keys.filter { it.equals(name, ignoreCase = true) }
+                                .forEach { merged.remove(it) }
+                            merged[name] = value
+                        }
+                        return dataSpec.buildUpon().setHttpRequestHeaders(merged).build()
+                    }
+                }
+            )
+        }
         val mediaSourceFactory = DefaultMediaSourceFactory(this).setDataSourceFactory(dataSourceFactory)
         val incomingDrm = incomingDrmInfo
         if (incomingDrm != null) {
