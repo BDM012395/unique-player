@@ -103,6 +103,10 @@ Do not implement a partial collection of look-alike classes under `com.lagradost
 5. Port the extractor dependency surface and translate every resolved link/subtitle into the existing player handoff.
 6. Run a real provider compatibility fixture, then one real provider end-to-end search and playback test.
 
+## Detailed API inventory
+
+The version-pinned provider-facing API and model inventory, including the v4.8.0 `MainAPI`, `ExtractorApi`, `BasePlugin`, playback metadata, annotation, lifecycle and compatibility-fixture requirements, is maintained in [`CLOUDSTREAM_V4_8_0_PROVIDER_API_INVENTORY.md`](CLOUDSTREAM_V4_8_0_PROVIDER_API_INVENTORY.md). This inventory is a source baseline, not evidence of runtime compatibility.
+
 ## Required implementation phases
 
 1. **Provider API compatibility layer**
