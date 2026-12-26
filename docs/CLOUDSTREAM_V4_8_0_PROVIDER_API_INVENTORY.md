@@ -126,7 +126,7 @@ Before loading third-party code in the app:
 
 ## Current UNIQUE PLAYER status
 
-The repository browser, verified package staging and local catalog filter exist on the integration branch. The host playback handoff supports HTTP(S) VIDEO/HLS/DASH plus subtitle URL/language/label/MIME metadata and preserves subtitle headers; it explicitly rejects subtitles that require non-empty headers because the current Media3 path cannot apply them. There is still no CloudStream-compatible plugin loader, complete API module, extractor runtime, provider search or real provider playback. No APK build, Kotlin compilation or device test is claimed.
+The repository browser, verified package staging and local catalog filter exist on the integration branch. The host playback handoff supports HTTP(S) VIDEO/HLS/DASH plus subtitle URL/language/label/MIME metadata and routes per-subtitle request headers through Media3 ResolvingDataSource to matching subtitle DataSpecs only. There is still no CloudStream-compatible plugin loader, complete API module, extractor runtime, provider search or real provider playback. No APK build, Kotlin compilation or device test is claimed.
 
 ## Upstream references
 
