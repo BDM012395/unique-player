@@ -2777,6 +2777,9 @@ class MainActivity : AppCompatActivity() {
         runOnUiThread {
             try {
                 val streamUri = request.validatedUri()
+                require(request.subtitles.none { it.headers.isNotEmpty() }) {
+                    "This player version cannot yet apply provider-specific subtitle headers; subtitle track rejected rather than loaded without authentication."
+                }
                 stopPreviousPlaybackForIncomingLink()
                 url.setText(streamUri.toString())
                 setPlayerOnlyVisible(true)
