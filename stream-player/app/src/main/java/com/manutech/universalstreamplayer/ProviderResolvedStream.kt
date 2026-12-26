@@ -25,10 +25,10 @@ data class ProviderSubtitle(
             "Provider subtitle URL must use HTTP or HTTPS"
         }
         require(!uri.host.isNullOrBlank()) { "Provider subtitle URL has no host" }
-        require(headers.keys.none { it.isBlank() || it.contains('\\n') || it.contains('\\r') }) {
+        require(headers.keys.none { it.isBlank() || it.contains('\n') || it.contains('\r') }) {
             "Provider subtitle contains an invalid HTTP header name"
         }
-        require(headers.values.none { it.contains('\\n') || it.contains('\\r') }) {
+        require(headers.values.none { it.contains('\n') || it.contains('\r') }) {
             "Provider subtitle contains an invalid HTTP header value"
         }
         return uri
@@ -66,13 +66,13 @@ data class ProviderResolvedStream(
             "Provider stream URL must use HTTP or HTTPS"
         }
         require(!uri.host.isNullOrBlank()) { "Provider stream URL has no host" }
-        require(headers.keys.none { it.isBlank() || it.contains('\\n') || it.contains('\\r') }) {
+        require(headers.keys.none { it.isBlank() || it.contains('\n') || it.contains('\r') }) {
             "Provider returned an invalid HTTP header name"
         }
-        require(headers.values.none { it.contains('\\n') || it.contains('\\r') }) {
+        require(headers.values.none { it.contains('\n') || it.contains('\r') }) {
             "Provider returned an invalid HTTP header value"
         }
-        require(referer?.contains('\\n') != true && referer?.contains('\\r') != true) {
+        require(referer?.contains('\n') != true && referer?.contains('\r') != true) {
             "Provider returned an invalid referer"
         }
         require(streamType != ProviderStreamType.HLS || mimeType.isNullOrBlank() ||
