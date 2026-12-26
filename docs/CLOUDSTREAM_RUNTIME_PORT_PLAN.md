@@ -191,3 +191,26 @@ module and its signing/build pipeline. Do not change AGP, Kotlin, Gradle
 wrapper, Media3, or signing configuration as an incidental part of adding the
 runtime; first establish the smallest reproducible compatibility build in an
 isolated module and verify it before integrating it into the app.
+
+
+## Additional source-port reference reviewed
+
+A second-party implementation was inspected as an architecture reference: `anilifecommunity/android-and-tv`, commit `e71a9421d5c56d514ab5cafd35ca5d7f42a62593`, module `:cloudstream-runtime`. Its `UPSTREAM.json` pins CloudStream v4.8.0 commit `3796406e636356f556c16e04e1da4e37d6a19038` and records 162 imported upstream files (144 verbatim, 18 adapted). This is materially more complete than a small API stub and demonstrates that a separately compiled Android runtime module is feasible in principle.
+
+The reference is not a drop-in dependency for UNIQUE PLAYER. Its runtime module uses Kotlin 2.3.20, AGP 8.13.2, an Android KMP library plugin, a different dependency set, and host-specific bindings. UNIQUE PLAYER uses AGP 8.7.3 and Kotlin 2.0.21. Copying its Gradle configuration wholesale would change the app toolchain and risk the existing build. The reference also explicitly records that a detailed attribution audit remains outstanding. No source files from that third-party repository have been copied into UNIQUE PLAYER by this change.
+
+## Licensing and integration decision
+
+The project owner has instructed that work proceed with a CloudStream runtime integration, including the GPL-3.0 runtime route. Before distributing a build containing imported CloudStream code, the integration must preserve the upstream GPL license and copyright notices, identify all modified upstream files, provide the corresponding source and build scripts under the applicable GPL terms, and review notices/licenses for transitive dependencies. This repository should include a clear third-party notices/source location as part of the implementation rather than treating the runtime as a closed binary dependency.
+
+## Port sequence (do not skip compatibility gates)
+
+1. Pin the official v4.8.0 upstream revision and create a dedicated `:cloudstream-runtime` Android library module without changing UNIQUE PLAYER's applicationId, version, signing configuration, Media3 version, or existing player UI.
+2. Port only the upstream library source sets and dependencies required for the Android plugin API; do not import CloudStream's application module, activities, preferences, playback UI, or second player.
+3. Replace CloudStream app globals and registration collections with a host-owned runtime context and deterministic per-plugin provider/extractor registries. Keep exact public package names, method descriptors, model types and lifecycle signatures expected by compiled `.cs3` plugins.
+4. Implement verified package install, class loading, manifest validation, plugin load/unload and rollback as one lifecycle. A failed plugin must not leave partial provider/extractor registrations or an active classloader.
+5. Add provider search, home-page, detail, episode, subtitle, extractor and stream callbacks, then map VIDEO/HLS/DASH into the existing `ProviderResolvedStream` / Media3 path. Explicitly reject unsupported TORRENT/MAGNET and unsupported CloudStream app-only APIs instead of silently misplaying them.
+6. Add binary compatibility fixtures built against the pinned v4.8.0 API and end-to-end tests for repository download/hash, install, provider registration, search, detail, loadLinks, subtitles, unload/reload and playback handoff.
+7. Complete the GPL/source-notice audit and run compile/tests before marking the PR ready. Do not merge or claim runtime support until these gates pass.
+
+The third-party reference establishes a credible implementation pattern, not proof that UNIQUE PLAYER currently has a working provider runtime. The implementation status above remains unchanged until actual source, host bindings and tests are committed.
