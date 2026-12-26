@@ -72,7 +72,7 @@ v4.8.0 `ExtractorLink` includes:
 
 ### Subtitles and audio
 
-`SubtitleFile` contains `lang`, `url`, and nullable `headers`; language tags are derived through `langTag`. The current UNIQUE PLAYER `ProviderSubtitle` handoff carries URL/language/label/MIME but **does not carry subtitle request headers**. Therefore providers whose subtitle endpoints require cookies or custom headers are not yet fully supported. A follow-up bridge change must preserve and apply those headers or explicitly report the subtitle as unsupported.
+`SubtitleFile` contains `lang`, `url`, and nullable `headers`; language tags are derived through `langTag`. UNIQUE PLAYER's `ProviderSubtitle` now preserves subtitle request headers and validates header names/values, but the current Media3 handoff cannot apply per-subtitle headers. The playback entry point therefore fails closed when any provider subtitle has non-empty headers, rather than silently requesting a protected subtitle without authentication. Providers using such subtitles remain unsupported until a per-subtitle data-source path is implemented.
 
 `AudioFile` carries a URL and optional request headers. UNIQUE PLAYER's current provider handoff does not carry separate audio tracks. Do not claim alternate-audio compatibility until this is implemented and tested.
 
@@ -126,7 +126,7 @@ Before loading third-party code in the app:
 
 ## Current UNIQUE PLAYER status
 
-The repository browser, verified package staging and local catalog filter exist on the integration branch. The host playback handoff supports HTTP(S) VIDEO/HLS/DASH plus basic subtitle URL/language/label/MIME metadata. There is still no CloudStream-compatible plugin loader, complete API module, extractor runtime, provider search or real provider playback. No APK build, Kotlin compilation or device test is claimed.
+The repository browser, verified package staging and local catalog filter exist on the integration branch. The host playback handoff supports HTTP(S) VIDEO/HLS/DASH plus subtitle URL/language/label/MIME metadata and preserves subtitle headers; it explicitly rejects subtitles that require non-empty headers because the current Media3 path cannot apply them. There is still no CloudStream-compatible plugin loader, complete API module, extractor runtime, provider search or real provider playback. No APK build, Kotlin compilation or device test is claimed.
 
 ## Upstream references
 
