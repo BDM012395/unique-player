@@ -33,6 +33,8 @@ def main():
       app/"src/main/java/com/lagradost/cloudstream3/actions/VideoClickAction.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/account/AccountSelectActivity.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/result/EpisodeAdapter.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/ui/player/CS3IPlayer.kt",
+      app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchFragment.kt",
       app/"src/main/java/com/lagradost/cloudstream3/ui/search/SearchViewModel.kt",
       app/"src/main/java/com/lagradost/cloudstream3/utils/InAppUpdater.kt",
       player/"src/main/java/com/manutech/universalstreamplayer/MainActivity.kt",
