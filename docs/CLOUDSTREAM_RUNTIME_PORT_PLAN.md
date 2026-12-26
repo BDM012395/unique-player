@@ -70,6 +70,12 @@ The source-level follow-up confirms several implementation constraints that shou
 - The upstream manager uses `PathClassLoader(filePath, context.classLoader)` and reflective loading of `manifest.pluginClassName`, then tracks plugin instances, URLs, classloaders, and persistent plugin records. A safe port needs explicit install/update rollback, classloader ownership, registration rollback if `load()` fails, `beforeUnload()` handling, and restart behavior. Classloader unloading is not guaranteed merely by dropping a reference; do not promise hot-unload without testing.
 - The upstream loader also imports CloudStream application-specific state and UI classes (for example `CloudStreamApp`, `MainActivity`, `R`, repository storage, notifications, and provider settings). Those are not part of the standalone provider contract and must not be copied as-is into UNIQUE PLAYER.
 
+### Non-executing .cs3 package structure inspection
+
+The verified-download path now performs a bounded ZIP inspection after the declared size and SHA-256 checks and before the package is moved into its staged location. It requires a root-level `manifest.json`, validates the v4.8.0 manifest's `pluginClassName` format and the types of optional `version` and `requiresResources` fields, rejects duplicate or unsafe ZIP entry paths, caps the number of entries, caps the manifest size, and limits total expanded bytes inspected. The upstream v4.8.0 manifest defines `name`, `pluginClassName`, `requiresResources`, and optional integer `version`; the host follows that optional-version behavior.
+
+This is archive hygiene and manifest-shape validation only. It does not extract files, load classes, verify that the named class extends `BasePlugin`, establish binary compatibility, sandbox provider code, or make third-party code safe to execute. Packages remain staged and non-executable until a real compatible runtime and explicit trust/security design are implemented.
+
 ### Repository browser hardening and usability
 
 Verified provider packages are now staged under a repository-specific SHA-256-derived directory, so identical provider internal names from different repositories do not overwrite each other's staged package. The repository catalog also has a local text filter across provider name, description, language, types, repository and internal name. This is catalog filtering only; it is not yet CloudStream provider search or content search.
