@@ -417,7 +417,7 @@ class RepositoryManagerDialog(private val context: Context) {
     private fun validateCloudStreamPackage(file: java.io.File) {
         val seen = HashSet<String>()
         var manifestBytes: ByteArray? = null
-        var hasClassesDex = false
+        var classesDexBytes = 0L
         var entryCount = 0
         var expandedBytes = 0L
         java.util.zip.ZipInputStream(file.inputStream().buffered()).use { zip ->
@@ -432,9 +432,9 @@ class RepositoryManagerDialog(private val context: Context) {
                     "Package contains an unsafe ZIP entry path"
                 }
                 require(seen.add(name)) { "Package contains duplicate ZIP entries" }
-                if (name == "classes.dex") hasClassesDex = true
                 if (!entry.isDirectory) {
                     val isManifest = name == "manifest.json"
+                    val isClassesDex = name == "classes.dex"
                     val captured = if (isManifest) java.io.ByteArrayOutputStream() else null
                     var entryBytes = 0L
                     while (true) {
@@ -449,6 +449,7 @@ class RepositoryManagerDialog(private val context: Context) {
                             require(entryBytes <= MAX_MANIFEST_BYTES) { "Plugin manifest is too large" }
                             captured!!.write(buffer, 0, count)
                         }
+                        if (isClassesDex) classesDexBytes = entryBytes
                     }
                     if (isManifest) {
                         require(manifestBytes == null) { "Package contains multiple manifests" }
@@ -458,7 +459,7 @@ class RepositoryManagerDialog(private val context: Context) {
                 zip.closeEntry()
             }
         }
-        require(hasClassesDex) { "CloudStream classes.dex is missing" }
+        require(classesDexBytes > 0L) { "CloudStream classes.dex is missing or empty" }
         val rawManifest = manifestBytes ?: throw IllegalArgumentException("CloudStream manifest.json is missing")
         val manifest = JSONObject(String(rawManifest, Charsets.UTF_8))
         val pluginClass = manifest.optString("pluginClassName", "").trim()
