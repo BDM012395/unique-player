@@ -459,7 +459,7 @@ class RepositoryManagerDialog(private val context: Context) {
         val rawManifest = manifestBytes ?: throw IllegalArgumentException("CloudStream manifest.json is missing")
         val manifest = JSONObject(String(rawManifest, Charsets.UTF_8))
         val pluginClass = manifest.optString("pluginClassName", "").trim()
-        require(pluginClass.matches(Regex("^[A-Za-z_$][A-Za-z0-9_$]*(\\\\.[A-Za-z_$][A-Za-z0-9_$]*)+$"))) {
+        require(pluginClass.matches(Regex("^[A-Za-z_$][A-Za-z0-9_$]*(\\.[A-Za-z_$][A-Za-z0-9_$]*)+$"))) {
             "Plugin manifest has an invalid pluginClassName"
         }
         require(manifest.optInt("version", -1) >= 0) { "Plugin manifest has no valid version" }
