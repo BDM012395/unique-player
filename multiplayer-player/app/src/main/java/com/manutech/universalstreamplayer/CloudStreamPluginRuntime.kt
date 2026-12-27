@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.plugins.BasePlugin
+import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.ExtractorLink
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
@@ -91,7 +92,7 @@ internal class CloudStreamPluginRuntime(
             val instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
             instance.filename = canonical.absolutePath
             loaded[canonical.path] = LoadedPlugin(canonical, instance, loader, manifest)
-            instance.load()
+            if (instance is Plugin) instance.load(context) else instance.load()
             true
         } catch (error: Throwable) {
             loaded.remove(canonical.path)
