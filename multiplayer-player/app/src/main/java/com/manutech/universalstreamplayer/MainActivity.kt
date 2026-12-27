@@ -776,33 +776,38 @@ class MainActivity : AppCompatActivity() {
         statusView: TextView,
         expectedVersionCode: Long
     ) {
-        // Keep APK download and installation in Android Chrome/system UI.
-        // MultiPlayer only verifies the update manifest and opens the official
-        // release asset; it never attempts a silent or in-app package install.
         try {
             val uri = Uri.parse(apkUrl)
-            require(uri.scheme == "https" && uri.host == "github.com") {
+            require(uri.scheme == "https" && uri.host == "github.com" &&
+                uri.path.orEmpty().startsWith("/BDM012395/unique-player/releases/download/")) {
                 "The official GitHub APK download link is invalid."
             }
-            val chromeIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
-                addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-                setPackage("com.android.chrome")
+            val fileName = "MultiPlayer-update-build-$expectedVersionCode.apk"
+            val request = android.app.DownloadManager.Request(uri).apply {
+                setTitle("MultiPlayer update")
+                setDescription("Downloading signed MultiPlayer update…")
+                setMimeType("application/vnd.android.package-archive")
+                setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                setAllowedOverMetered(true)
+                setAllowedOverRoaming(false)
+                setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
             }
-            button.isEnabled = true
-            button.text = "OPEN APK IN CHROME"
-            statusView.text = "Opening the official MultiPlayer APK download in Chrome. When Chrome finishes downloading, tap the APK notification or open Downloads to install it."
-            try {
-                startActivity(chromeIntent)
-            } catch (_: android.content.ActivityNotFoundException) {
-                val browserIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
-                    addCategory(android.content.Intent.CATEGORY_BROWSABLE)
-                }
-                startActivity(browserIntent)
-            }
+            val manager = getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
+            val downloadId = manager.enqueue(request)
+            button.isEnabled = false
+            button.text = "DOWNLOADING…"
+            statusView.text =
+                "MultiPlayer update डाउनलोड शुरू हो गया है।\n\n" +
+                "Chrome नहीं खुलेगा। Android Download Manager डाउनलोड को notification में दिखाएगा। " +
+                "पूरा होने पर उसी notification पर टैप करके Install करें।\n\n" +
+                "अगर notification हट जाए, तो फोन के Downloads folder में $fileName खोलें।"
+            Toast.makeText(this, "MultiPlayer update डाउनलोड शुरू हुआ।", Toast.LENGTH_LONG).show()
+            android.util.Log.i("MultiPlayerUpdate", "DownloadManager enqueued update id=$downloadId build=$expectedVersionCode")
         } catch (e: Exception) {
             button.isEnabled = true
-            button.text = "OPEN DOWNLOAD AGAIN"
-            statusView.text = "Could not open the APK download in Chrome: ${e.message.orEmpty()}"
+            button.text = "DOWNLOAD AGAIN"
+            statusView.text = "Update download could not start: ${e.message.orEmpty()}"
+            Toast.makeText(this, "Update download शुरू नहीं हुआ: ${e.message.orEmpty()}", Toast.LENGTH_LONG).show()
         }
     }
 
