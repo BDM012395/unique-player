@@ -557,7 +557,7 @@ class MainActivity : AppCompatActivity() {
                         downloadButton.visibility = View.VISIBLE
                         downloadButton.text = "DOWNLOAD v$latestVersion"
                         downloadButton.setOnClickListener {
-                            downloadAndInstallUpdate(apkUrl, downloadButton, statusView)
+                            downloadAndInstallUpdate(apkUrl, downloadButton, statusView, latestCode)
                         }
                     } else {
                         statusView.append("\nYou are up to date.")
@@ -578,31 +578,93 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
-    private fun downloadAndInstallUpdate(apkUrl: String, button: Button, statusView: TextView) {
+    private fun downloadAndInstallUpdate(
+        apkUrl: String,
+        button: Button,
+        statusView: TextView,
+        expectedVersionCode: Long
+    ) {
         button.isEnabled = false
-        button.text = "DOWNLOADING..."
-        statusView.append("\\nDownloading update inside MultiPlayer...")
+        button.text = "CONNECTING..."
+        statusView.text = "Connecting to update server..."
         Thread {
             var connection: HttpURLConnection? = null
+            val updatesDir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+            val apkFile = java.io.File(updatesDir, "MultiPlayer-update.apk")
+            val partialFile = java.io.File(updatesDir, "MultiPlayer-update.apk.part")
             try {
-                val updatesDir = java.io.File(cacheDir, "updates").apply { mkdirs() }
-                val apkFile = java.io.File(updatesDir, "Universal-Player-update.apk")
+                partialFile.delete()
                 connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
                     requestMethod = "GET"
                     instanceFollowRedirects = true
-                    connectTimeout = 20000
-                    readTimeout = 60000
+                    connectTimeout = 30000
+                    readTimeout = 120000
                     useCaches = false
-                    setRequestProperty("User-Agent", "UniversalPlayer-Updater")
+                    setRequestProperty("User-Agent", "MultiPlayer-Android-Updater")
+                    setRequestProperty("Accept", "application/vnd.android.package-archive,*/*")
+                    setRequestProperty("Cache-Control", "no-cache")
                 }
                 val response = connection.responseCode
-                if (response !in 200..299) throw java.io.IOException("APK download HTTP $response")
-                val length = connection.contentLengthLong
-                if (length > 0L && length > 250L * 1024L * 1024L) throw java.io.IOException("APK file is unexpectedly large.")
-                connection.inputStream.use { input ->
-                    java.io.FileOutputStream(apkFile).use { output -> input.copyTo(output) }
+                if (response !in 200..299) {
+                    val reason = try { connection.errorStream?.bufferedReader()?.use { it.readText() }?.take(300) } catch (_: Exception) { null }
+                    throw java.io.IOException("APK server HTTP $response" + if (reason.isNullOrBlank()) "" else ": $reason")
                 }
-                if (!apkFile.isFile || apkFile.length() < 1024L) throw java.io.IOException("Downloaded APK is incomplete.")
+                val length = connection.contentLengthLong
+                if (length > 0L && length > 250L * 1024L * 1024L) {
+                    throw java.io.IOException("APK file is unexpectedly large.")
+                }
+                var downloaded = 0L
+                var lastUiUpdate = 0L
+                connection.inputStream.use { input ->
+                    java.io.BufferedInputStream(input).use { buffered ->
+                        java.io.FileOutputStream(partialFile).use { fileOut ->
+                            val output = java.io.BufferedOutputStream(fileOut)
+                            val buffer = ByteArray(64 * 1024)
+                            while (true) {
+                                val count = buffered.read(buffer)
+                                if (count < 0) break
+                                output.write(buffer, 0, count)
+                                downloaded += count
+                                val now = android.os.SystemClock.elapsedRealtime()
+                                if (now - lastUiUpdate >= 500L) {
+                                    lastUiUpdate = now
+                                    val receivedMb = downloaded / (1024.0 * 1024.0)
+                                    val totalMb = if (length > 0L) length / (1024.0 * 1024.0) else 0.0
+                                    val progressText = if (length > 0L) {
+                                        val percent = ((downloaded * 100L) / length).toInt().coerceIn(0, 99)
+                                        "DOWNLOADING $percent%  •  %.1f / %.1f MB".format(java.util.Locale.US, receivedMb, totalMb)
+                                    } else {
+                                        "DOWNLOADING  •  %.1f MB".format(java.util.Locale.US, receivedMb)
+                                    }
+                                    runOnUiThread {
+                                        button.text = progressText
+                                        statusView.text = "Downloading MultiPlayer update...\n$progressText"
+                                    }
+                                }
+                            }
+                            output.flush()
+                        }
+                    }
+                }
+                if (!partialFile.isFile || partialFile.length() < 1024L) {
+                    throw java.io.IOException("Downloaded APK is empty or incomplete.")
+                }
+                if (length > 0L && partialFile.length() != length) {
+                    throw java.io.IOException("Download incomplete: received ${partialFile.length()} of $length bytes.")
+                }
+                if (apkFile.exists()) apkFile.delete()
+                if (!partialFile.renameTo(apkFile)) {
+                    throw java.io.IOException("Could not save the downloaded APK.")
+                }
+                val archiveInfo = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
+                    ?: throw java.io.IOException("Downloaded file is not a valid Android APK.")
+                if (archiveInfo.packageName != packageName) {
+                    throw java.io.IOException("APK belongs to a different app (${archiveInfo.packageName}).")
+                }
+                val downloadedCode = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
+                if (downloadedCode < expectedVersionCode) {
+                    throw java.io.IOException("Downloaded APK version is older than the update server version.")
+                }
                 runOnUiThread {
                     try {
                         val apkUri = androidx.core.content.FileProvider.getUriForFile(
@@ -614,20 +676,21 @@ class MainActivity : AppCompatActivity() {
                         }
                         button.isEnabled = true
                         button.text = "INSTALL UPDATE"
-                        statusView.append("\\nDownload complete. Opening Android installer...")
+                        statusView.text = "Download complete (${apkFile.length() / (1024 * 1024)} MB). APK verified. Opening Android installer..."
                         startActivity(installIntent)
                     } catch (e: Exception) {
                         button.isEnabled = true
-                        button.text = "RETRY DOWNLOAD"
-                        statusView.append("\\nCould not start installer: ${e.message.orEmpty()}")
+                        button.text = "INSTALL UPDATE"
+                        statusView.text = "APK downloaded and verified, but installer could not open: ${e.message.orEmpty()}"
                     }
                 }
             } catch (e: Exception) {
+                partialFile.delete()
                 val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
                 runOnUiThread {
                     button.isEnabled = true
                     button.text = "RETRY DOWNLOAD"
-                    statusView.append("\\nUpdate download failed: $detail")
+                    statusView.text = "Update download failed: $detail"
                     Toast.makeText(this, "Update download failed: $detail", Toast.LENGTH_LONG).show()
                 }
             } finally {
