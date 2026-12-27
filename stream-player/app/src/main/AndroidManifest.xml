@@ -1,14 +1,7 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>
-    <uses-permission android:name="android.permission.AD_ID"/>
     <application android:allowBackup="false" android:label="UNIQUE PLAYER" android:icon="@drawable/nova_logo" android:roundIcon="@drawable/nova_logo"
         android:theme="@style/Theme.UniversalStreamPlayer" android:usesCleartextTraffic="true">
-        <meta-data android:name="com.startapp.sdk.APPLICATION_ID" android:value="211255189" />
-        <provider android:name="com.startapp.sdk.adsbase.StartAppInitProvider"
-            android:authorities="${applicationId}.startappinitprovider"
-            tools:node="remove" />
         <provider android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
             android:exported="false" android:grantUriPermissions="true">
