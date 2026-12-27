@@ -11,8 +11,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 2
-        versionName = "1.0.1"
+        versionCode = 3
+        versionName = "1.0.2"
     }
 
     compileOptions {
@@ -61,4 +61,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.5.1")
     implementation("androidx.media3:media3-exoplayer-rtsp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
+    implementation("com.startapp:inapp-sdk:6.0.0")
 }
