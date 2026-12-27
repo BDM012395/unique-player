@@ -525,6 +525,7 @@ class MainActivity : AppCompatActivity() {
 
     private fun inspectHlsAdMarkers(uri: Uri, headers: Map<String, String>): Pair<String, Set<String>> {
         if (uri.scheme !in listOf("http", "https")) return "वर्तमान source HTTP(S) नहीं है।" to emptySet()
+        if (uri.path.orEmpty().substringBefore('?').endsWith(".mpd", true)) return inspectDashAdSignals(uri, headers)
         return try {
             val root = fetchHlsProbeDocument(URL(uri.toString()), headers)
             if (!root.body.trimStart().startsWith("#EXTM3U") &&
@@ -581,6 +582,37 @@ class MainActivity : AppCompatActivity() {
             (summary + "\n" + details) to markers
         } catch (e: Exception) {
             ("HLS probe error: " + e.javaClass.simpleName + ": " + (e.message ?: "unknown")).take(300) to emptySet()
+        }
+    }
+
+    private fun inspectDashAdSignals(uri: Uri, headers: Map<String, String>): Pair<String, Set<String>> {
+        return try {
+            val doc = fetchHlsProbeDocument(URL(uri.toString()), headers)
+            val body = doc.body
+            if (!body.contains("<MPD", true)) {
+                return "DASH probe: response was not an MPD manifest (content-type: \${doc.contentType.ifBlank { "unknown" }})." to emptySet()
+            }
+            val markers = linkedSetOf<String>()
+            val eventStreams = Regex("<EventStream\\b([^>]*)>([\\s\\S]*?)</EventStream>", RegexOption.IGNORE_CASE)
+            eventStreams.findAll(body).forEach { match ->
+                markers.add("DASH EventStream: \${match.groupValues[1].take(400)}")
+                Regex("<Event\\b([^>]*)>([\\s\\S]*?)</Event>", RegexOption.IGNORE_CASE).findAll(match.groupValues[2]).forEach { event ->
+                    markers.add("DASH Event: \${(event.groupValues[1] + " " + event.groupValues[2]).take(500)}")
+                }
+            }
+            Regex("scte[-_]?35|splice_insert|splice_info_section|adbreak|ad-break|advert", RegexOption.IGNORE_CASE)
+                .findAll(body).take(40).forEach { hit ->
+                    val from = (hit.range.first - 100).coerceAtLeast(0)
+                    val to = (hit.range.last + 180).coerceAtMost(body.length)
+                    markers.add("DASH ad/SCTE token: " + body.substring(from, to).replace(Regex("\\s+"), " ").take(320))
+                }
+            val count = eventStreams.findAll(body).count()
+            val summary = "DASH MPD जाँचा गया। HTTP response सफल; content-type: \${doc.contentType.ifBlank { "unknown" }}. EventStream count: $count."
+            val details = if (markers.isEmpty()) "MPD में कोई पहचाना हुआ EventStream / SCTE-35 / ad marker नहीं मिला।" else markers.joinToString("\\n")
+            (summary + "\\n" + details) to markers
+        } catch (e: Exception) {
+            val message = "DASH probe error: \${e.javaClass.simpleName}: \${e.message ?: "unknown"}".take(300)
+            message to setOf("PROBE-ERROR: $message")
         }
     }
 
