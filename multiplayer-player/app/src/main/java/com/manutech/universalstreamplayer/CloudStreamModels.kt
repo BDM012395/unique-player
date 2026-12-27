@@ -120,3 +120,13 @@ internal data class CloudStreamPluginManifest(
         }
     }
 }
+
+/** Stable, collision-resistant private folder name for an extension internalName. */
+internal fun cloudStreamSafeFolderName(internalName: String): String {
+    val base = internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+        .take(60).ifBlank { "extension" }
+    val digest = java.security.MessageDigest.getInstance("SHA-256")
+        .digest(internalName.toByteArray(Charsets.UTF_8))
+        .take(6).joinToString("") { "%02x".format(it) }
+    return "$base-$digest"
+}
