@@ -1,4 +1,5 @@
 name: Build MultiPlayer Signed Release
+# v1.0.7 diagnostic release: validate synchronized Gradle and latest metadata.
 
 on:
   workflow_dispatch:
