@@ -45,8 +45,11 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
                 buildList {
                     for (i in 0 until json.length()) {
                         val item = json.optJSONObject(i) ?: continue
-                        runCatching { CloudStreamSitePlugin.fromJson(item, repository.name) }
-                            .getOrNull()?.let(::add)
+                        runCatching {
+                            CloudStreamSitePlugin.fromJson(item, repository.name).let { plugin ->
+                                plugin.copy(url = resolveHttps(listUrl, plugin.url))
+                            }
+                        }.getOrNull()?.let(::add)
                     }
                 }
             }.distinctBy { it.internalName.lowercase(Locale.ROOT) }
@@ -83,16 +86,21 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
                 val manifest = validateArchive(temporary)
                 val destination = File(directory, "$safeName.cs3")
                 val staged = File(directory, "$safeName.cs3.new")
+                val backup = File(directory, "$safeName.cs3.bak")
                 temporary.copyTo(staged, overwrite = true)
                 try {
-                    if (destination.exists() && !destination.delete()) {
-                        throw IllegalStateException("Could not replace previous extension package")
+                    if (backup.exists()) backup.delete()
+                    if (destination.exists() && !destination.renameTo(backup)) {
+                        throw IllegalStateException("Could not preserve the previous extension package")
                     }
                     if (!staged.renameTo(destination)) {
+                        if (backup.exists()) backup.renameTo(destination)
                         throw IllegalStateException("Could not commit installed extension package")
                     }
+                    backup.delete()
                 } finally {
                     staged.delete()
+                    if (!destination.exists() && backup.exists()) backup.renameTo(destination)
                 }
                 InstalledCloudStreamExtension(
                     internalName = plugin.internalName,
@@ -142,7 +150,7 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
     private fun readBounded(url: String, limit: Long): ByteArray {
         val connection = openHttps(url)
         try {
-            val declared = connection.contentLengthLong
+            val declared = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
             require(declared <= limit || declared == -1L) { "Remote response exceeds the allowed size" }
             BufferedInputStream(connection.inputStream).use { input ->
                 val output = ByteArrayOutputStream()
@@ -165,8 +173,8 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
     private fun downloadToFile(url: String, destination: File) {
         val connection = openHttps(url)
         try {
-            val declared = connection.contentLengthLong
-            require(declared in 1..MAX_EXTENSION_BYTES) { "Extension package size is missing or exceeds the limit" }
+            val declared = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
+            require(declared == -1L || declared in 1..MAX_EXTENSION_BYTES) { "Extension package exceeds the limit" }
             BufferedInputStream(connection.inputStream).use { input ->
                 FileOutputStream(destination).use { output ->
                     val buffer = ByteArray(16 * 1024)
@@ -181,7 +189,9 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
                     output.fd.sync()
                 }
             }
-            require(destination.length() == declared) { "Extension download was incomplete" }
+            require(destination.length() > 0L && (declared == -1L || destination.length() == declared)) {
+                "Extension download was incomplete"
+            }
         } finally {
             connection.disconnect()
         }
