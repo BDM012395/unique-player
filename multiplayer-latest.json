@@ -1,7 +1,7 @@
 {
-  "version": "1.0.9",
-  "versionCode": 10,
+  "version": "1.1.0",
+  "versionCode": 11,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.9/app-release.apk",
-  "releaseNotes": "Keeps HLS marker monitoring active during playback after closing the diagnostics panel. Detection depends on markers exposed by the stream; ad replacement is not enabled."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.0/app-release.apk",
+  "releaseNotes": "Uses Android Download Manager for APK updates without opening Chrome. HLS marker monitoring continues during playback; ad replacement is not enabled."
 }
