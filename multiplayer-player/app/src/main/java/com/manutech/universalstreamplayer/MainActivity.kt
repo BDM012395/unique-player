@@ -485,7 +485,7 @@ class MainActivity : AppCompatActivity() {
                         }
                         hlsDiagnosticOutput?.text =
                             "HLS background monitor: चालू\nPlayback polls: $hlsDiagnosticPolls\nAd-break signal: " +
-                            if (hlsAdBreakActive) "संकेत मिला" else "अभी कोई संकेत नहीं" +
+                            (if (hlsAdBreakActive) "संकेत मिला" else "अभी कोई संकेत नहीं") +
                             "\n\n" + result.first +
                             "\n\nयह मॉनिटर Diagnostics डायलॉग बंद होने पर भी playback के दौरान चलता रहता है। App/player बंद या playback pause होने पर सक्रिय scan रुकता है। Stream में ad markers न हों तो विज्ञापन की पहचान संभव नहीं होगी। यह अभी केवल संकेत पहचानता है; विज्ञापन बदलता या अपना विज्ञापन insert नहीं करता।"
                     }
