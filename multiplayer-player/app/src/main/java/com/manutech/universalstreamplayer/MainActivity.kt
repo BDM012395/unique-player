@@ -691,11 +691,13 @@ class MainActivity : AppCompatActivity() {
                         }
                         button.isEnabled = true
                         button.text = "INSTALL UPDATE"
-                        statusView.text = "Download complete (${apkFile.length() / (1024 * 1024)} MB). APK verified. Opening Android installer..."
-                        startActivity(installIntent)
+                        button.setOnClickListener { openDownloadedUpdateInstaller(apkFile, statusView) }
+                        statusView.text = "Download complete (${apkFile.length() / (1024 * 1024)} MB). APK verified."
+                        openDownloadedUpdateInstaller(apkFile, statusView)
                     } catch (e: Exception) {
                         button.isEnabled = true
                         button.text = "INSTALL UPDATE"
+                        button.setOnClickListener { openDownloadedUpdateInstaller(apkFile, statusView) }
                         statusView.text = "APK downloaded and verified, but installer could not open: ${e.message.orEmpty()}"
                     }
                 }
@@ -712,6 +714,30 @@ class MainActivity : AppCompatActivity() {
                 connection?.disconnect()
             }
         }.start()
+    }
+
+    private fun openDownloadedUpdateInstaller(apkFile: java.io.File, statusView: TextView) {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
+                statusView.text = "APK downloaded and verified. Allow MultiPlayer to install apps on the next screen, then return and tap INSTALL UPDATE."
+                startActivity(android.content.Intent(
+                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                    Uri.parse("package:$packageName")
+                ))
+                return
+            }
+            val apkUri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
+            val installIntent = android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE).apply {
+                data = apkUri
+                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                putExtra(android.content.Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
+                putExtra(android.content.Intent.EXTRA_RETURN_RESULT, true)
+            }
+            statusView.text = "APK verified. Confirm INSTALL in Android's system installer."
+            startActivity(installIntent)
+        } catch (e: Exception) {
+            statusView.text = "Could not open Android installer: ${e.message.orEmpty()}"
+        }
     }
 
     private fun openLatestDownloadPage() {
