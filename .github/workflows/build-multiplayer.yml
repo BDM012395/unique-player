@@ -32,7 +32,7 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: "8.9"
+          gradle-version: "8.11.1"
 
       - name: Configure the existing UNIQUE PLAYER release signing key
         env:
@@ -60,7 +60,7 @@ jobs:
       - name: Set up Android SDK Build Tools
         uses: android-actions/setup-android@v4
         with:
-          packages: 'build-tools;35.0.0'
+          packages: 'platforms;android-36,build-tools;35.0.0'
 
       - name: Verify signed release APK
         run: |
