@@ -1163,6 +1163,10 @@ class MainActivity : AppCompatActivity() {
             val subtitles = mutableListOf<com.lagradost.cloudstream3.SubtitleFile>()
             val links = runCatching {
                 cloudStreamRuntime.extractLinks(providerName, data) { subtitles.add(it) }
+                    .filter { link ->
+                        link.type.name !in setOf("TORRENT", "MAGNET") &&
+                            Uri.parse(link.url).scheme in setOf("http", "https")
+                    }
             }.getOrElse {
                 Toast.makeText(this@MainActivity, "Source extraction failed: ${it.message}", Toast.LENGTH_LONG).show()
                 return@launch
