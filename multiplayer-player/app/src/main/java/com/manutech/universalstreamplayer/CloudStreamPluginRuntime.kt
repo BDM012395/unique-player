@@ -218,24 +218,26 @@ internal class CloudStreamPluginRuntime(
     suspend fun loadHomeSections(): List<CloudStreamHomeSection> {
         val providers = activeProviders().filter { it.hasMainPage }.take(50)
         return coroutineScope {
-            providers.flatMap { provider ->
-                provider.mainPage.take(6).map { page ->
+            providers.chunked(MAX_CONCURRENT_PROVIDER_CALLS).flatMap { group ->
+                group.map { provider ->
                     async(Dispatchers.IO) {
                         runCatching {
                             withTimeout(PROVIDER_CALL_TIMEOUT_MS) {
-                                val request = MainPageRequest(page.name, page.data, page.horizontalImages)
-                                provider.getMainPage(1, request)?.items.orEmpty().map { section ->
-                                    CloudStreamHomeSection(
-                                        providerName = provider.name,
-                                        sectionName = section.name,
-                                        items = section.list
-                                    )
+                                provider.mainPage.take(6).flatMap { page ->
+                                    val request = MainPageRequest(page.name, page.data, page.horizontalImages)
+                                    provider.getMainPage(1, request)?.items.orEmpty().map { section ->
+                                        CloudStreamHomeSection(
+                                            providerName = provider.name,
+                                            sectionName = section.name,
+                                            items = section.list
+                                        )
+                                    }
                                 }
                             }
                         }.getOrDefault(emptyList())
                     }
-                }
-            }.awaitAll().flatten()
+                }.awaitAll().flatten()
+            }
         }
     }
 
