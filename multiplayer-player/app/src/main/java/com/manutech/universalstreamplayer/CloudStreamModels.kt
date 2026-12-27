@@ -71,7 +71,8 @@ internal data class CloudStreamSitePlugin(
             require(status in 0..3) { "Invalid extension status" }
             val apiVersion = json.optInt("apiVersion", 1)
             require(apiVersion == 1) { "Unsupported CloudStream extension API version: $apiVersion" }
-            require(json.optInt("version", 1) >= 1) { "Extension version must be positive" }
+            val extensionVersion = json.optInt("version", 1)
+            require(extensionVersion == -1 || extensionVersion >= 1) { "Extension version is invalid" }
             val authorsJson = json.optJSONArray("authors")
             val authors = buildList {
                 if (authorsJson != null) for (i in 0 until authorsJson.length()) {
@@ -119,7 +120,7 @@ internal data class CloudStreamPluginManifest(
             return CloudStreamPluginManifest(
                 name = name,
                 pluginClassName = className,
-                version = json.optInt("version", 1),
+                version = extensionVersion,
                 requiresResources = json.optBoolean("requiresResources", false)
             )
         }
