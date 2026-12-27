@@ -438,6 +438,101 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
+    // Local-only HLS ad-marker diagnostics. Stream URLs and request headers are never uploaded.
+    private val hlsDiagnosticHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var hlsDiagnosticGeneration = 0
+    private var hlsDiagnosticDialog: AlertDialog? = null
+    private var hlsDiagnosticOutput: TextView? = null
+    private var hlsDiagnosticPolls = 0
+    private val hlsDiagnosticEvents = linkedSetOf<String>()
+    private val hlsDiagnosticPoll = object : Runnable {
+        override fun run() {
+            val generation = hlsDiagnosticGeneration
+            val target = currentPlaybackUri
+            if (hlsDiagnosticDialog?.isShowing != true || target == null) return
+            Thread {
+                val result = inspectHlsAdMarkers(target, currentPlaybackHeaders)
+                runOnUiThread {
+                    if (generation != hlsDiagnosticGeneration || hlsDiagnosticDialog?.isShowing != true) return@runOnUiThread
+                    hlsDiagnosticPolls++
+                    hlsDiagnosticEvents.addAll(result)
+                    val lines = if (hlsDiagnosticEvents.isEmpty()) {
+                        "अभी तक कोई SCTE-35 / HLS ad marker नहीं मिला। यह marker न होने का प्रमाण नहीं है; कुछ broadcasters ads को stream में सीधे जोड़ते हैं।"
+                    } else hlsDiagnosticEvents.joinToString("\n")
+                    hlsDiagnosticOutput?.text = "HLS playlist polls: $hlsDiagnosticPolls\n\n$lines\n\nयह केवल detection test है; अभी broadcaster ad को replace या own ad insert नहीं करता।"
+                }
+            }.start()
+            hlsDiagnosticHandler.postDelayed(this, 8000L)
+        }
+    }
+
+    private fun inspectHlsAdMarkers(uri: Uri, headers: Map<String, String>): List<String> {
+        if (uri.scheme !in listOf("http", "https")) return listOf("वर्तमान source HTTP(S) नहीं है; HLS playlist probe उपलब्ध नहीं।")
+        val path = uri.path.orEmpty().lowercase()
+        if (!path.endsWith(".m3u8")) return listOf("वर्तमान URL .m3u8 नहीं दिखाता। HLS MIME/redirect वाले source पर यह जाँच सीमित हो सकती है।")
+        return try {
+            val connection = (URL(uri.toString()).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 6000
+                readTimeout = 6000
+                instanceFollowRedirects = true
+                requestMethod = "GET"
+                headers.forEach { (key, value) -> setRequestProperty(key, value) }
+                setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, */*")
+            }
+            val body = try {
+                if (connection.responseCode !in 200..299) return listOf("Playlist HTTP status: ${connection.responseCode}")
+                connection.inputStream.bufferedReader().use { it.readText().take(1_500_000) }
+            } finally { connection.disconnect() }
+            val found = mutableListOf<String>()
+            body.lineSequence().map { it.trim() }.filter { it.startsWith("#", true) }.forEach { line ->
+                val upper = line.uppercase()
+                when {
+                    upper.startsWith("#EXT-X-CUE-OUT") -> found.add("CUE-OUT marker: " + line.take(260))
+                    upper.startsWith("#EXT-X-CUE-IN") -> found.add("CUE-IN marker: " + line.take(260))
+                    upper.startsWith("#EXT-X-DATERANGE") && (upper.contains("SCTE35") || upper.contains("CLASS") || upper.contains("START-DATE")) ->
+                        found.add("DATERANGE marker: " + line.take(320))
+                    upper.contains("SCTE35") -> found.add("SCTE-35 marker: " + line.take(320))
+                }
+            }
+            if (found.isEmpty()) listOf("Playlist मिला, लेकिन इस poll में CUE-OUT / CUE-IN / SCTE-35 / ad-संबंधित DATERANGE marker नहीं मिला।")
+            else found.distinct()
+        } catch (e: Exception) {
+            listOf("Playlist probe error: ${e.javaClass.simpleName}: ${e.message ?: "unknown"}".take(260))
+        }
+    }
+
+    private fun showHlsDiagnostics() {
+        val target = currentPlaybackUri
+        if (target == null) {
+            AlertDialog.Builder(this).setTitle("Stream Diagnostics")
+                .setMessage("पहले MultiPlayer में live stream चलाएँ, फिर यहाँ diagnostics खोलें।")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        hlsDiagnosticGeneration++
+        hlsDiagnosticPolls = 0
+        hlsDiagnosticEvents.clear()
+        val output = TextView(this).apply {
+            text = "HLS playlist की जाँच शुरू हो रही है…\nहर 8 सेकंड में local scan होगा।"
+            textSize = 14f
+            setTextColor(0xFFE5EAF1.toInt())
+            setPadding(20, 16, 20, 16)
+        }
+        val scroll = ScrollView(this).apply { addView(output) }
+        val dialog = AlertDialog.Builder(this).setTitle("Live Stream Diagnostics")
+            .setView(scroll).setPositiveButton("Close", null).create()
+        hlsDiagnosticOutput = output
+        hlsDiagnosticDialog = dialog
+        dialog.setOnDismissListener {
+            hlsDiagnosticGeneration++
+            hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll)
+            hlsDiagnosticOutput = null
+            hlsDiagnosticDialog = null
+        }
+        dialog.show()
+        hlsDiagnosticHandler.post(hlsDiagnosticPoll)
+    }
+
     private fun showAppDrawer() {
         val drawer = Dialog(this)
         val panel = LinearLayout(this).apply {
@@ -468,6 +563,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
         }
         item("App Updates & About", "App version, latest APK and update information") { showAboutScreen() }
+        item("Stream Diagnostics", "Live HLS ad-marker detection test") { showHlsDiagnostics() }
         drawer.setContentView(panel)
         drawer.window?.let { window ->
             window.setBackgroundDrawableResource(android.R.color.transparent)
@@ -3875,7 +3971,7 @@ private fun showAddLinkDialog() {
         // when the user dismisses the PiP window with the system X).
         super.onStop()
     }
-    override fun onDestroy() { movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() { hlsDiagnosticGeneration++; hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll); movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
 
     companion object {
         private const val ACTION_PIP_CLOSE = "com.manutech.universalstreamplayer.PIP_CLOSE"
