@@ -127,7 +127,7 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         // Test ads only while validating the integration; disable before production release.
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
-        com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189", false)
+        com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
         setContentView(R.layout.activity_main)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
