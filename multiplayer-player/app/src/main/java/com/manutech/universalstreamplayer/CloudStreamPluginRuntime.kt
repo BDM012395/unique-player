@@ -61,6 +61,7 @@ internal class CloudStreamPluginRuntime(
         val backup = if (existing.isFile) File.createTempFile("extension-rollback-", ".cs3", context.cacheDir) else null
         if (backup != null) existing.copyTo(backup, overwrite = true)
         try {
+            if (existing.exists()) unload(existing)
             val installed = repositoryClient.installExtension(plugin)
             load(installed.packageFile)
             installed
