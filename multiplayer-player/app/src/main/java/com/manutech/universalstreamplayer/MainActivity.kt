@@ -592,14 +592,14 @@ class MainActivity : AppCompatActivity() {
             val doc = fetchHlsProbeDocument(URL(uri.toString()), headers)
             val body = doc.body
             if (!body.contains("<MPD", true)) {
-                return "DASH probe: response was not an MPD manifest (content-type: \${doc.contentType.ifBlank { "unknown" }})." to emptySet()
+                return "DASH probe: response was not an MPD manifest (content-type: ${doc.contentType.ifBlank { "unknown" }})." to emptySet()
             }
             val markers = linkedSetOf<String>()
             val eventStreams = Regex("<EventStream\\b([^>]*)>([\\s\\S]*?)</EventStream>", RegexOption.IGNORE_CASE)
             eventStreams.findAll(body).forEach { match ->
-                markers.add("DASH EventStream: \${match.groupValues[1].take(400)}")
+                markers.add("DASH EventStream: ${match.groupValues[1].take(400)}")
                 Regex("<Event\\b([^>]*)>([\\s\\S]*?)</Event>", RegexOption.IGNORE_CASE).findAll(match.groupValues[2]).forEach { event ->
-                    markers.add("DASH Event: \${(event.groupValues[1] + " " + event.groupValues[2]).take(500)}")
+                    markers.add("DASH Event: ${(event.groupValues[1] + " " + event.groupValues[2]).take(500)}")
                 }
             }
             Regex("scte[-_]?35|splice_insert|splice_info_section|adbreak|ad-break|advert", RegexOption.IGNORE_CASE)
@@ -609,11 +609,11 @@ class MainActivity : AppCompatActivity() {
                     markers.add("DASH ad/SCTE token: " + body.substring(from, to).replace(Regex("\\s+"), " ").take(320))
                 }
             val count = eventStreams.findAll(body).count()
-            val summary = "DASH MPD जाँचा गया। HTTP response सफल; content-type: \${doc.contentType.ifBlank { "unknown" }}. EventStream count: $count."
-            val details = if (markers.isEmpty()) "MPD में कोई पहचाना हुआ EventStream / SCTE-35 / ad marker नहीं मिला।" else markers.joinToString("\\n")
-            (summary + "\\n" + details) to markers
+            val summary = "DASH MPD जाँचा गया। HTTP response सफल; content-type: ${doc.contentType.ifBlank { "unknown" }}. EventStream count: $count."
+            val details = if (markers.isEmpty()) "MPD में कोई पहचाना हुआ EventStream / SCTE-35 / ad marker नहीं मिला।" else markers.joinToString("\n")
+            (summary + "\n" + details) to markers
         } catch (e: Exception) {
-            val message = "DASH probe error: \${e.javaClass.simpleName}: \${e.message ?: "unknown"}".take(300)
+            val message = "DASH probe error: ${e.javaClass.simpleName}: ${e.message ?: "unknown"}".take(300)
             message to setOf("PROBE-ERROR: $message")
         }
     }
