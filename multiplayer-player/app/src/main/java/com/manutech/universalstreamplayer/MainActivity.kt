@@ -438,66 +438,115 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // Local-only HLS ad-marker diagnostics. Stream URLs and request headers are never uploaded.
+    // Local-only HLS diagnostics: inspect the current playlist and bounded child playlists.
     private val hlsDiagnosticHandler = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var hlsDiagnosticGeneration = 0
     private var hlsDiagnosticDialog: AlertDialog? = null
     private var hlsDiagnosticOutput: TextView? = null
     private var hlsDiagnosticPolls = 0
+    private val hlsDiagnosticInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val hlsDiagnosticEvents = linkedSetOf<String>()
     private val hlsDiagnosticPoll = object : Runnable {
         override fun run() {
             val generation = hlsDiagnosticGeneration
             val target = currentPlaybackUri
             if (hlsDiagnosticDialog?.isShowing != true || target == null) return
-            Thread {
-                val result = inspectHlsAdMarkers(target, currentPlaybackHeaders)
-                runOnUiThread {
-                    if (generation != hlsDiagnosticGeneration || hlsDiagnosticDialog?.isShowing != true) return@runOnUiThread
-                    hlsDiagnosticPolls++
-                    hlsDiagnosticEvents.addAll(result)
-                    val lines = if (hlsDiagnosticEvents.isEmpty()) {
-                        "अभी तक कोई SCTE-35 / HLS ad marker नहीं मिला। यह marker न होने का प्रमाण नहीं है; कुछ broadcasters ads को stream में सीधे जोड़ते हैं।"
-                    } else hlsDiagnosticEvents.joinToString("\n")
-                    hlsDiagnosticOutput?.text = "HLS playlist polls: $hlsDiagnosticPolls\n\n$lines\n\nयह केवल detection test है; अभी broadcaster ad को replace या own ad insert नहीं करता।"
-                }
-            }.start()
+            if (hlsDiagnosticInFlight.compareAndSet(false, true)) {
+                Thread {
+                    val result = try { inspectHlsAdMarkers(target, currentPlaybackHeaders) }
+                    finally { hlsDiagnosticInFlight.set(false) }
+                    runOnUiThread {
+                        if (generation != hlsDiagnosticGeneration || hlsDiagnosticDialog?.isShowing != true) return@runOnUiThread
+                        hlsDiagnosticPolls++
+                        hlsDiagnosticEvents.addAll(result.second)
+                        val summary = if (hlsDiagnosticEvents.isEmpty()) result.first else hlsDiagnosticEvents.joinToString("\n")
+                        hlsDiagnosticOutput?.text =
+                            "HLS playlist polls: $hlsDiagnosticPolls\n\n" + result.first + "\n\nDetected markers:\n" + summary +
+                            "\n\nहर 8 सेकंड में root और child variant playlists की जाँच होती है। विज्ञापन stream में सीधे जोड़ा गया हो तो playlist marker उपलब्ध नहीं होगा। अभी broadcaster ad replacement या own ad insertion चालू नहीं है।"
+                    }
+                }.start()
+            }
             hlsDiagnosticHandler.postDelayed(this, 8000L)
         }
     }
 
-    private fun inspectHlsAdMarkers(uri: Uri, headers: Map<String, String>): List<String> {
-        if (uri.scheme !in listOf("http", "https")) return listOf("वर्तमान source HTTP(S) नहीं है; HLS playlist probe उपलब्ध नहीं।")
-        val path = uri.path.orEmpty().lowercase()
-        if (!path.endsWith(".m3u8")) return listOf("वर्तमान URL .m3u8 नहीं दिखाता। HLS MIME/redirect वाले source पर यह जाँच सीमित हो सकती है।")
+    private data class HlsProbeDocument(val url: URL, val body: String, val contentType: String)
+
+    private fun fetchHlsProbeDocument(url: URL, headers: Map<String, String>): HlsProbeDocument {
+        val connection = (url.openConnection() as HttpURLConnection).apply {
+            connectTimeout = 5000
+            readTimeout = 5000
+            instanceFollowRedirects = true
+            requestMethod = "GET"
+            headers.forEach { (key, value) -> setRequestProperty(key, value) }
+            setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, */*")
+        }
         return try {
-            val connection = (URL(uri.toString()).openConnection() as HttpURLConnection).apply {
-                connectTimeout = 6000
-                readTimeout = 6000
-                instanceFollowRedirects = true
-                requestMethod = "GET"
-                headers.forEach { (key, value) -> setRequestProperty(key, value) }
-                setRequestProperty("Accept", "application/vnd.apple.mpegurl, application/x-mpegURL, */*")
-            }
-            val body = try {
-                if (connection.responseCode !in 200..299) return listOf("Playlist HTTP status: ${connection.responseCode}")
-                connection.inputStream.bufferedReader().use { it.readText().take(1_500_000) }
-            } finally { connection.disconnect() }
-            val found = mutableListOf<String>()
-            body.lineSequence().map { it.trim() }.filter { it.startsWith("#", true) }.forEach { line ->
-                val upper = line.uppercase()
-                when {
-                    upper.startsWith("#EXT-X-CUE-OUT") -> found.add("CUE-OUT marker: " + line.take(260))
-                    upper.startsWith("#EXT-X-CUE-IN") -> found.add("CUE-IN marker: " + line.take(260))
-                    upper.startsWith("#EXT-X-DATERANGE") && (upper.contains("SCTE35") || upper.contains("CLASS") || upper.contains("START-DATE")) ->
-                        found.add("DATERANGE marker: " + line.take(320))
-                    upper.contains("SCTE35") -> found.add("SCTE-35 marker: " + line.take(320))
+            val code = connection.responseCode
+            if (code !in 200..299) throw IllegalStateException("HTTP $code")
+            val body = connection.inputStream.bufferedReader().use { it.readText().take(1_000_000) }
+            HlsProbeDocument(connection.url, body, connection.contentType.orEmpty())
+        } finally { connection.disconnect() }
+    }
+
+    private fun inspectHlsAdMarkers(uri: Uri, headers: Map<String, String>): Pair<String, Set<String>> {
+        if (uri.scheme !in listOf("http", "https")) return "वर्तमान source HTTP(S) नहीं है।" to emptySet()
+        return try {
+            val root = fetchHlsProbeDocument(URL(uri.toString()), headers)
+            if (!root.body.trimStart().startsWith("#EXTM3U") &&
+                !root.contentType.contains("mpegurl", true) &&
+                !root.url.path.orEmpty().contains(".m3u8", true)
+            ) return "Source से HLS playlist नहीं मिली (content-type: " + root.contentType.ifBlank { "unknown" } + ")." to emptySet()
+
+            val docs = linkedMapOf<String, HlsProbeDocument>()
+            docs[root.url.toString()] = root
+            val childUrls = linkedSetOf<URL>()
+            var expectVariantUri = false
+            root.body.lineSequence().map { it.trim() }.forEach { line ->
+                if (line.isBlank()) return@forEach
+                if (expectVariantUri && !line.startsWith("#")) {
+                    try { childUrls.add(URL(root.url, line)) } catch (_: Exception) { }
+                    expectVariantUri = false
+                }
+                if (line.startsWith("#EXT-X-STREAM-INF", true)) expectVariantUri = true
+                if (line.startsWith("#EXT-X-MEDIA:", true) || line.startsWith("#EXT-X-I-FRAME-STREAM-INF:", true)) {
+                    val match = Regex("URI=\"([^\"]+)\"", RegexOption.IGNORE_CASE).find(line)
+                    match?.groupValues?.getOrNull(1)?.let {
+                        try { childUrls.add(URL(root.url, it)) } catch (_: Exception) { }
+                    }
                 }
             }
-            if (found.isEmpty()) listOf("Playlist मिला, लेकिन इस poll में CUE-OUT / CUE-IN / SCTE-35 / ad-संबंधित DATERANGE marker नहीं मिला।")
-            else found.distinct()
+            childUrls.take(8).forEach { child ->
+                try {
+                    val doc = fetchHlsProbeDocument(child, headers)
+                    if (doc.body.trimStart().startsWith("#EXTM3U")) docs[doc.url.toString()] = doc
+                } catch (e: Exception) {
+                    docs[child.toString()] = HlsProbeDocument(child, "PROBE_ERROR:" + (e.message ?: e.javaClass.simpleName), "")
+                }
+            }
+
+            val markers = linkedSetOf<String>()
+            docs.values.forEach { doc ->
+                if (doc.body.startsWith("PROBE_ERROR:")) {
+                    markers.add("Child playlist probe issue (" + doc.url.host + "): " + doc.body.removePrefix("PROBE_ERROR:").take(100))
+                } else {
+                    doc.body.lineSequence().map { it.trim() }.filter { it.startsWith("#") }.forEach { line ->
+                        val upper = line.uppercase()
+                        when {
+                            upper.startsWith("#EXT-X-CUE-OUT") -> markers.add("CUE-OUT [" + doc.url.host + "]: " + line.take(260))
+                            upper.startsWith("#EXT-X-CUE-IN") -> markers.add("CUE-IN [" + doc.url.host + "]: " + line.take(260))
+                            upper.startsWith("#EXT-X-DATERANGE") && (upper.contains("SCTE35") || upper.contains("CLASS") || upper.contains("START-DATE")) ->
+                                markers.add("DATERANGE [" + doc.url.host + "]: " + line.take(320))
+                            upper.contains("SCTE35") -> markers.add("SCTE-35 [" + doc.url.host + "]: " + line.take(320))
+                        }
+                    }
+                }
+            }
+            val summary = "इस poll में " + docs.size + " HLS playlists जाँची गईं (root + अधिकतम 8 child playlists)।"
+            val details = if (markers.isEmpty()) "किसी जाँची गई playlist में CUE-OUT / CUE-IN / SCTE-35 / DATERANGE marker नहीं मिला।" else markers.joinToString("\n")
+            (summary + "\n" + details) to markers
         } catch (e: Exception) {
-            listOf("Playlist probe error: ${e.javaClass.simpleName}: ${e.message ?: "unknown"}".take(260))
+            ("HLS probe error: " + e.javaClass.simpleName + ": " + (e.message ?: "unknown")).take(300) to emptySet()
         }
     }
 
@@ -513,7 +562,7 @@ class MainActivity : AppCompatActivity() {
         hlsDiagnosticPolls = 0
         hlsDiagnosticEvents.clear()
         val output = TextView(this).apply {
-            text = "HLS playlist की जाँच शुरू हो रही है…\nहर 8 सेकंड में local scan होगा।"
+            text = "HLS playlist की जाँच शुरू हो रही है…\nRoot और child variant playlists जाँची जाएँगी।"
             textSize = 14f
             setTextColor(0xFFE5EAF1.toInt())
             setPadding(20, 16, 20, 16)
