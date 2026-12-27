@@ -40,4 +40,4 @@ jobs:
       # upload, or publish any APK.
       - name: Compile Kotlin and process Android resources
         working-directory: multiplayer-player
-        run: gradle --no-daemon --stacktrace :app:compileDebugKotlin :app:processDebugResources
+        run: gradle --no-daemon --stacktrace :app:compileDebugKotlin :app:processDebugResources :app:testDebugUnitTest
