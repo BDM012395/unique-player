@@ -892,7 +892,7 @@ class MainActivity : AppCompatActivity() {
                 val installedVersion = cloudStreamRuntime.installedVersion(extension.internalName)
                 val state = when {
                     installedVersion == null -> "AVAILABLE"
-                    extension.version > installedVersion -> "UPDATE AVAILABLE • installed v$installedVersion"
+                    extension.version == -1 || extension.version > installedVersion -> "UPDATE AVAILABLE • installed v$installedVersion"
                     else -> "INSTALLED • v$installedVersion"
                 }
                 "${extension.name}  •  v${extension.version}\n$state  •  ${extension.repositoryName}"
@@ -902,7 +902,7 @@ class MainActivity : AppCompatActivity() {
                 .setItems(labels) { _, index ->
                     val selected = available[index]
                     val installedVersion = cloudStreamRuntime.installedVersion(selected.internalName)
-                    if (installedVersion != null && selected.version <= installedVersion) {
+                    if (installedVersion != null && selected.version != -1 && selected.version <= installedVersion) {
                         Toast.makeText(this@MainActivity, "${selected.name} is already installed at v$installedVersion", Toast.LENGTH_LONG).show()
                         return@setItems
                     }
