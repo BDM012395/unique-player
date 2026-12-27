@@ -5,6 +5,7 @@ import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.LoadResponse
+import com.lagradost.cloudstream3.MainPageRequest
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.utils.ExtractorLink
@@ -140,6 +141,30 @@ internal class CloudStreamPluginRuntime(
         return providers().filter { it.name in enabled }
     }
 
+    suspend fun loadHomeSections(): List<CloudStreamHomeSection> {
+        val providers = activeProviders().filter { it.hasMainPage }.take(50)
+        return coroutineScope {
+            providers.flatMap { provider ->
+                provider.mainPage.take(6).map { page ->
+                    async(Dispatchers.IO) {
+                        runCatching {
+                            withTimeout(PROVIDER_CALL_TIMEOUT_MS) {
+                                val request = MainPageRequest(page.name, page.data, page.horizontalImages)
+                                provider.getMainPage(1, request)?.items.orEmpty().map { section ->
+                                    CloudStreamHomeSection(
+                                        providerName = provider.name,
+                                        sectionName = section.name,
+                                        items = section.list
+                                    )
+                                }
+                            }
+                        }.getOrDefault(emptyList())
+                    }
+                }
+            }.awaitAll().flatten()
+        }
+    }
+
     suspend fun searchAll(query: String): List<CloudStreamSearchHit> {
         val cleaned = query.trim()
         if (cleaned.isEmpty()) return emptyList()
@@ -204,4 +229,10 @@ internal class CloudStreamPluginRuntime(
 internal data class CloudStreamSearchHit(
     val providerName: String,
     val response: SearchResponse
+)
+
+internal data class CloudStreamHomeSection(
+    val providerName: String,
+    val sectionName: String,
+    val items: List<SearchResponse>
 )
