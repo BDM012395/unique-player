@@ -60,7 +60,9 @@ jobs:
       - name: Set up Android SDK Build Tools
         uses: android-actions/setup-android@v4
         with:
-          packages: 'platforms;android-36,build-tools;35.0.0'
+          packages: |
+            platforms;android-36
+            build-tools;35.0.0
 
       - name: Verify signed release APK
         run: |
