@@ -142,6 +142,8 @@ class MainActivity : AppCompatActivity() {
             })
         }
         setContentView(R.layout.activity_main)
+        // One startup interstitial attempt after the first screen is ready; never block app launch.
+        window.decorView.postDelayed({ showStartIoInterstitial() }, 1800L)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
         showBrandSplash()
