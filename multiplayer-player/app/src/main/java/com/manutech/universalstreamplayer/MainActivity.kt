@@ -126,7 +126,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Test ads only while validating the integration; disable before production release.
-        com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
+        com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(BuildConfig.DEBUG)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
         // Preload video-only inventory for the automatic pre-roll before video playback.
         startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
