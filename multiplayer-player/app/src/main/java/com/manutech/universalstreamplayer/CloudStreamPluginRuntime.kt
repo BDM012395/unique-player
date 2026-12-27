@@ -69,8 +69,7 @@ internal class CloudStreamPluginRuntime(
     }
 
     suspend fun install(plugin: CloudStreamSitePlugin): InstalledCloudStreamExtension = withContext(Dispatchers.IO) {
-        val safeName = plugin.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
-            .take(80).ifBlank { throw IllegalArgumentException("Invalid extension name") }
+        val safeName = cloudStreamSafeFolderName(plugin.internalName)
         val folder = File(context.filesDir, "cloudstream/extensions/$safeName")
         val existing = File(folder, "$safeName.cs3")
         val backup = if (existing.isFile) File.createTempFile("extension-rollback-", ".cs3", context.cacheDir) else null
@@ -168,7 +167,7 @@ internal class CloudStreamPluginRuntime(
     }
 
     fun installedVersion(internalName: String): Int? {
-        val safeName = internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(80)
+        val safeName = cloudStreamSafeFolderName(internalName)
         val file = File(context.filesDir, "cloudstream/extensions/$safeName/$safeName.cs3")
         return if (file.isFile) runCatching { readManifest(file).version }.getOrNull() else null
     }
@@ -293,7 +292,7 @@ internal class CloudStreamPluginRuntime(
         ZipFile(file).use { zip ->
             val entry = zip.getEntry("manifest.json")
                 ?: throw IllegalArgumentException("Extension package has no manifest.json")
-            require(!entry.isDirectory && entry.size in 1..64_000) {
+            require(!entry.isDirectory && entry.size in 1L..64_000L) {
                 "Extension manifest has an invalid size"
             }
             val text = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
