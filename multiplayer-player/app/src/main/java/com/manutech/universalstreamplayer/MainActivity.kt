@@ -500,7 +500,7 @@ class MainActivity : AppCompatActivity() {
         panel.addView(Button(this).apply {
             text = "SHARE APP"
             setOnClickListener {
-                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/MultiPlayer.apk"
+                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/app-release.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(android.content.Intent.EXTRA_SUBJECT, "MultiPlayer")
@@ -601,144 +601,33 @@ class MainActivity : AppCompatActivity() {
         statusView: TextView,
         expectedVersionCode: Long
     ) {
-        button.isEnabled = false
-        button.text = "CONNECTING..."
-        statusView.text = "Connecting to update server..."
-        Thread {
-            var connection: HttpURLConnection? = null
-            val updatesDir = java.io.File(cacheDir, "updates").apply { mkdirs() }
-            val apkFile = java.io.File(updatesDir, "MultiPlayer-update.apk")
-            val partialFile = java.io.File(updatesDir, "MultiPlayer-update.apk.part")
-            try {
-                partialFile.delete()
-                connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
-                    requestMethod = "GET"
-                    instanceFollowRedirects = true
-                    connectTimeout = 30000
-                    readTimeout = 120000
-                    useCaches = false
-                    setRequestProperty("User-Agent", "MultiPlayer-Android-Updater")
-                    setRequestProperty("Accept", "application/vnd.android.package-archive,*/*")
-                    setRequestProperty("Cache-Control", "no-cache")
-                }
-                val response = connection.responseCode
-                if (response !in 200..299) {
-                    val reason = try { connection.errorStream?.bufferedReader()?.use { it.readText() }?.take(300) } catch (_: Exception) { null }
-                    throw java.io.IOException("APK server HTTP $response" + if (reason.isNullOrBlank()) "" else ": $reason")
-                }
-                val length = connection.contentLengthLong
-                if (length > 0L && length > 250L * 1024L * 1024L) {
-                    throw java.io.IOException("APK file is unexpectedly large.")
-                }
-                var downloaded = 0L
-                var lastUiUpdate = 0L
-                connection.inputStream.use { input ->
-                    java.io.BufferedInputStream(input).use { buffered ->
-                        java.io.FileOutputStream(partialFile).use { fileOut ->
-                            val output = java.io.BufferedOutputStream(fileOut)
-                            val buffer = ByteArray(64 * 1024)
-                            while (true) {
-                                val count = buffered.read(buffer)
-                                if (count < 0) break
-                                output.write(buffer, 0, count)
-                                downloaded += count
-                                val now = android.os.SystemClock.elapsedRealtime()
-                                if (now - lastUiUpdate >= 500L) {
-                                    lastUiUpdate = now
-                                    val receivedMb = downloaded / (1024.0 * 1024.0)
-                                    val totalMb = if (length > 0L) length / (1024.0 * 1024.0) else 0.0
-                                    val progressText = if (length > 0L) {
-                                        val percent = ((downloaded * 100L) / length).toInt().coerceIn(0, 99)
-                                        "DOWNLOADING $percent%  •  %.1f / %.1f MB".format(java.util.Locale.US, receivedMb, totalMb)
-                                    } else {
-                                        "DOWNLOADING  •  %.1f MB".format(java.util.Locale.US, receivedMb)
-                                    }
-                                    runOnUiThread {
-                                        button.text = progressText
-                                        statusView.text = "Downloading MultiPlayer update...\n$progressText"
-                                    }
-                                }
-                            }
-                            output.flush()
-                        }
-                    }
-                }
-                if (!partialFile.isFile || partialFile.length() < 1024L) {
-                    throw java.io.IOException("Downloaded APK is empty or incomplete.")
-                }
-                if (length > 0L && partialFile.length() != length) {
-                    throw java.io.IOException("Download incomplete: received ${partialFile.length()} of $length bytes.")
-                }
-                if (apkFile.exists()) apkFile.delete()
-                if (!partialFile.renameTo(apkFile)) {
-                    throw java.io.IOException("Could not save the downloaded APK.")
-                }
-                val archiveInfo = packageManager.getPackageArchiveInfo(apkFile.absolutePath, 0)
-                    ?: throw java.io.IOException("Downloaded file is not a valid Android APK.")
-                if (archiveInfo.packageName != packageName) {
-                    throw java.io.IOException("APK belongs to a different app (${archiveInfo.packageName}).")
-                }
-                val downloadedCode = if (Build.VERSION.SDK_INT >= 28) archiveInfo.longVersionCode else archiveInfo.versionCode.toLong()
-                if (downloadedCode < expectedVersionCode) {
-                    throw java.io.IOException("Downloaded APK version is older than the update server version.")
-                }
-                runOnUiThread {
-                    try {
-                        val apkUri = androidx.core.content.FileProvider.getUriForFile(
-                            this, "$packageName.fileprovider", apkFile
-                        )
-                        val installIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
-                            setDataAndType(apkUri, "application/vnd.android.package-archive")
-                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        }
-                        button.isEnabled = true
-                        button.text = "INSTALL UPDATE"
-                        button.setOnClickListener { openDownloadedUpdateInstaller(apkFile, statusView) }
-                        statusView.text = "Download complete (${apkFile.length() / (1024 * 1024)} MB). APK verified."
-                        openDownloadedUpdateInstaller(apkFile, statusView)
-                    } catch (e: Exception) {
-                        button.isEnabled = true
-                        button.text = "INSTALL UPDATE"
-                        button.setOnClickListener { openDownloadedUpdateInstaller(apkFile, statusView) }
-                        statusView.text = "APK downloaded and verified, but installer could not open: ${e.message.orEmpty()}"
-                    }
-                }
-            } catch (e: Exception) {
-                partialFile.delete()
-                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
-                runOnUiThread {
-                    button.isEnabled = true
-                    button.text = "RETRY DOWNLOAD"
-                    statusView.text = "Update download failed: $detail"
-                    Toast.makeText(this, "Update download failed: $detail", Toast.LENGTH_LONG).show()
-                }
-            } finally {
-                connection?.disconnect()
-            }
-        }.start()
-    }
-
-    private fun openDownloadedUpdateInstaller(apkFile: java.io.File, statusView: TextView) {
+        // Keep APK download and installation in Android Chrome/system UI.
+        // MultiPlayer only verifies the update manifest and opens the official
+        // release asset; it never attempts a silent or in-app package install.
         try {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {
-                statusView.text = "APK downloaded and verified. Allow MultiPlayer to install apps on the next screen, then return and tap INSTALL UPDATE."
-                startActivity(android.content.Intent(
-                    android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                    Uri.parse("package:$packageName")
-                ))
-                return
+            val uri = Uri.parse(apkUrl)
+            require(uri.scheme == "https" && uri.host == "github.com") {
+                "The official GitHub APK download link is invalid."
             }
-            val apkUri = androidx.core.content.FileProvider.getUriForFile(this, "$packageName.fileprovider", apkFile)
-            val installIntent = android.content.Intent(android.content.Intent.ACTION_INSTALL_PACKAGE).apply {
-                data = apkUri
-                addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                putExtra(android.content.Intent.EXTRA_NOT_UNKNOWN_SOURCE, true)
-                putExtra(android.content.Intent.EXTRA_RETURN_RESULT, true)
+            val chromeIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
+                addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                setPackage("com.android.chrome")
             }
-            statusView.text = "APK verified. Confirm INSTALL in Android's system installer."
-            startActivity(installIntent)
+            button.isEnabled = true
+            button.text = "OPEN APK IN CHROME"
+            statusView.text = "Opening the official MultiPlayer APK download in Chrome. When Chrome finishes downloading, tap the APK notification or open Downloads to install it."
+            try {
+                startActivity(chromeIntent)
+            } catch (_: android.content.ActivityNotFoundException) {
+                val browserIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
+                    addCategory(android.content.Intent.CATEGORY_BROWSABLE)
+                }
+                startActivity(browserIntent)
+            }
         } catch (e: Exception) {
-            statusView.text = "Could not open Android installer: ${e.message.orEmpty()}"
+            button.isEnabled = true
+            button.text = "OPEN DOWNLOAD AGAIN"
+            statusView.text = "Could not open the APK download in Chrome: ${e.message.orEmpty()}"
         }
     }
 
