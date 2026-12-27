@@ -1,0 +1,7 @@
+{
+  "version": "1.0.1",
+  "versionCode": 2,
+  "packageName": "com.manutech.allinoneplayer",
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.1/app-release.apk",
+  "releaseNotes": "Movies and Series categories, Series → Season → Episode library, and link metadata Auto Detect."
+}
