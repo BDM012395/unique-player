@@ -4,6 +4,10 @@ plugins {
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     namespace = "com.manutech.universalstreamplayer"
     compileSdk = 36
 
@@ -61,5 +65,5 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-smoothstreaming:1.5.1")
     implementation("androidx.media3:media3-exoplayer-rtsp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
-    implementation("com.startapp:inapp-sdk:6.0.0")
+    implementation("com.startapp:inapp-sdk:5.5.2")
 }
