@@ -486,10 +486,10 @@ class MainActivity : AppCompatActivity() {
                 val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/MultiPlayer.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Ultimate Player Admin")
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Download Ultimate Player Admin:\n$downloadLink")
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "MultiPlayer")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "Download MultiPlayer:\n$downloadLink")
                 }
-                startActivity(android.content.Intent.createChooser(sendIntent, "Share Ultimate Player Admin"))
+                startActivity(android.content.Intent.createChooser(sendIntent, "Share MultiPlayer"))
             }
         })
         val aboutDialog = AlertDialog.Builder(this).setTitle("About").setView(panel).setPositiveButton("CLOSE", null).create()
@@ -581,7 +581,7 @@ class MainActivity : AppCompatActivity() {
     private fun downloadAndInstallUpdate(apkUrl: String, button: Button, statusView: TextView) {
         button.isEnabled = false
         button.text = "DOWNLOADING..."
-        statusView.append("\\nDownloading update inside Ultimate Player Admin...")
+        statusView.append("\\nDownloading update inside MultiPlayer...")
         Thread {
             var connection: HttpURLConnection? = null
             try {
@@ -658,7 +658,7 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
         }
         splash.addView(ImageView(this).apply { setImageResource(R.drawable.nova_logo); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dpSplash(148), dpSplash(148)))
-        splash.addView(TextView(this).apply { text = "ULTIMATE PLAYER ADMIN"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
+        splash.addView(TextView(this).apply { text = "MULTIPLAYER"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
         val made = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
         made.addView(TextView(this).apply { text = "MADE WITH "; textSize = 13f; setTextColor(0xFFE7EDF9.toInt()) })
         made.addView(TextView(this).apply { text = "♥"; textSize = 19f; setTextColor(0xFFFF304F.toInt()) })
@@ -939,7 +939,7 @@ class MainActivity : AppCompatActivity() {
             setSingleLine(true)
         }
         val linkInput = EditText(this).apply {
-            hint = "Stream URL या Ultimate Player Admin Playback Package paste करें"
+            hint = "Stream URL या MultiPlayer Playback Package paste करें"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 2
             maxLines = 5
@@ -3301,7 +3301,7 @@ class MainActivity : AppCompatActivity() {
             .put("clearKey", currentPlaybackClearKey)
         val clipboardText = "NOVA_PLAYBACK_V1:" + payload.toString()
         val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("Ultimate Player Admin playback package", clipboardText))
+        clipboard.setPrimaryClip(ClipData.newPlainText("MultiPlayer playback package", clipboardText))
         val details = buildList {
             add("Video URL")
             if (currentPlaybackHeaders.isNotEmpty()) add("request headers")
