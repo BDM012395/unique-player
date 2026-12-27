@@ -150,7 +150,7 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
         val connection = openHttps(url)
         try {
             val declared = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
-            require(declared <= limit || declared == -1L) { "Remote response exceeds the allowed size" }
+            require(declared == -1L || declared in 0L..limit) { "Remote response exceeds the allowed size" }
             BufferedInputStream(connection.inputStream).use { input ->
                 val output = ByteArrayOutputStream()
                 val buffer = ByteArray(8192)
