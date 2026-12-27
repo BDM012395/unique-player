@@ -128,6 +128,17 @@ class MainActivity : AppCompatActivity() {
         // Test ads only while validating the integration; disable before production release.
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
+        // Preload an interstitial instance; SDK 6.x uses instance-based ads.
+        startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
+            ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoInterstitialReady = true
+                }
+                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
+                    startIoInterstitialReady = false
+                }
+            })
+        }
         setContentView(R.layout.activity_main)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
@@ -712,12 +723,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var lastStartIoInterstitialAt = 0L
+    private var startIoInterstitial: com.startapp.sdk.adsbase.StartAppAd? = null
+    @Volatile private var startIoInterstitialReady = false
 
     private fun showStartIoInterstitial() {
         val now = System.currentTimeMillis()
-        if (isFinishing || isFullscreen || isInPictureInPictureMode || now - lastStartIoInterstitialAt < 120_000L) return
+        if (isFinishing || isFullscreen || isInPictureInPictureMode ||
+            !startIoInterstitialReady || now - lastStartIoInterstitialAt < 120_000L) return
+        val ad = startIoInterstitial ?: return
+        startIoInterstitialReady = false
         lastStartIoInterstitialAt = now
-        com.startapp.sdk.adsbase.StartAppAd.showAd(this)
+        ad.showAd()
+        // Prepare the next ad asynchronously; if no fill is available, continue without blocking.
+        startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
+            nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoInterstitialReady = true
+                }
+                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
+                    startIoInterstitialReady = false
+                }
+            })
+        }
     }
 
     override fun onResume() {
