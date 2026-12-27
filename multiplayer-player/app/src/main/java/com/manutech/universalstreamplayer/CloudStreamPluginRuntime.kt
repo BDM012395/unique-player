@@ -83,14 +83,16 @@ internal class CloudStreamPluginRuntime(
     suspend fun loadInstalledExtensions(): List<String> = withContext(Dispatchers.IO) {
         val root = File(context.filesDir, "cloudstream/extensions")
         if (!root.exists()) return@withContext emptyList()
-        root.listFiles()?.filter { it.isDirectory }?.flatMap { folder ->
-            folder.listFiles { file -> file.isFile && file.extension.equals("cs3", true) }
-                ?.mapNotNull { file ->
-                    runCatching { load(file) }.getOrNull()
-                        ?.takeIf { it }
-                        ?.let { file.nameWithoutExtension }
-                } ?: emptyList()
-        } ?: emptyList()
+        val loadedNames = mutableListOf<String>()
+        val folders = root.listFiles()?.filter { it.isDirectory }.orEmpty()
+        for (folder in folders) {
+            val packages = folder.listFiles { file -> file.isFile && file.extension.equals("cs3", true) }.orEmpty()
+            for (file in packages) {
+                val loadedOk = runCatching { load(file) }.getOrDefault(false)
+                if (loadedOk) loadedNames.add(file.nameWithoutExtension)
+            }
+        }
+        loadedNames
     }
 
     suspend fun load(packageFile: File): Boolean = withContext(Dispatchers.IO) {
