@@ -1,0 +1,94 @@
+<FrameLayout android:id="@+id/root_frame" xmlns:android="http://schemas.android.com/apk/res/android"
+ xmlns:app="http://schemas.android.com/apk/res-auto"
+ android:layout_width="match_parent" android:layout_height="match_parent"
+ android:background="#101114">
+ <ScrollView android:id="@+id/root_scroll" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:background="#101114">
+ <LinearLayout android:id="@+id/root_content" android:layout_width="match_parent" android:layout_height="wrap_content"
+  android:orientation="vertical" android:padding="16dp">
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:orientation="horizontal" android:gravity="center_vertical" android:paddingBottom="14dp">
+   <TextView android:layout_width="46dp" android:layout_height="46dp" android:gravity="center"
+    android:text="▶" android:textSize="23sp" android:textColor="#101114" android:textStyle="bold"
+    android:backgroundTint="#21D18B" android:background="@android:drawable/btn_default"/>
+   <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+    android:orientation="vertical" android:paddingStart="12dp">
+    <TextView android:id="@+id/header_title" android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:text="UNIVERSAL PLAYER" android:textColor="#FFFFFF" android:textStyle="bold" android:textSize="21sp" android:letterSpacing="0.04"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+     android:text="PLAY ANYTHING. YOUR WAY." android:textColor="#9A9DA5" android:textSize="10sp" android:letterSpacing="0.10"/>
+   </LinearLayout>
+   <ImageButton android:id="@+id/home_menu_button" android:layout_width="44dp" android:layout_height="44dp"
+    android:contentDescription="Open app menu" android:src="@android:drawable/ic_menu_sort_by_size"
+    android:tint="#FFFFFF" android:backgroundTint="#292D33" android:padding="10dp"/>
+  </LinearLayout>
+
+  <FrameLayout android:id="@+id/player_container" android:layout_width="match_parent" android:layout_height="230dp"
+   android:background="#000000">
+   <androidx.media3.ui.PlayerView android:id="@+id/player_view"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#000000" app:use_controller="true" app:show_buffering="when_playing"
+    app:resize_mode="fit" app:surface_type="texture_view" app:controller_layout_id="@layout/nova_player_controls"/>
+  </FrameLayout>
+
+  <TextView android:id="@+id/status_text" android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="Ready to play" android:textColor="#AEB7C2" android:textSize="11sp"
+   android:paddingTop="8dp" android:paddingBottom="7dp"/>
+  <!-- Raw URL entry is kept hidden; links are added through the title-based dialog. -->
+  <EditText android:id="@+id/url_input" android:layout_width="1dp" android:layout_height="1dp"
+   android:visibility="gone" android:inputType="textUri"/>
+
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="MY ENTERTAINMENT LIBRARY" android:textColor="#FFFFFF" android:textStyle="bold"
+   android:textSize="17sp" android:paddingTop="14dp" android:paddingBottom="5dp"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="Save streams by name, import playlists and play your media."
+   android:textColor="#9A9DA5" android:textSize="12sp" android:paddingBottom="12dp"/>
+
+  <Button android:id="@+id/add_link_button" android:layout_width="match_parent"
+   android:layout_height="54dp" android:text="+  ADD STREAM LINK"
+   android:textAllCaps="false" android:textStyle="bold" android:textColor="#07150F"
+   android:backgroundTint="#21D18B"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:orientation="horizontal" android:layout_marginTop="8dp">
+   <Button android:id="@+id/import_playlist_button" android:layout_width="0dp"
+    android:layout_height="48dp" android:layout_weight="1" android:text="IMPORT M3U"
+    android:textAllCaps="false" android:textSize="12sp" android:textColor="#FFFFFF"
+    android:backgroundTint="#292D33"/>
+   <Space android:layout_width="8dp" android:layout_height="1dp"/>
+   <Button android:id="@+id/import_file_button" android:layout_width="0dp"
+    android:layout_height="48dp" android:layout_weight="1" android:text="IMPORT MEDIA"
+    android:textAllCaps="false" android:textSize="12sp" android:textColor="#FFFFFF"
+    android:backgroundTint="#292D33"/>
+  </LinearLayout>
+
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="BROWSE BY CATEGORY" android:textColor="#FFFFFF" android:textStyle="bold"
+   android:textSize="13sp" android:paddingTop="20dp" android:paddingBottom="8dp"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:orientation="horizontal">
+   <Button android:id="@+id/live_sports_button" android:layout_width="0dp"
+    android:layout_height="66dp" android:layout_weight="1" android:text="LIVE\nSPORTS"
+    android:textAllCaps="false" android:textSize="11sp" android:textColor="#FFFFFF"
+    android:backgroundTint="#214B3B"/>
+   <Space android:layout_width="6dp" android:layout_height="1dp"/>
+   <Button android:id="@+id/movies_button" android:layout_width="0dp"
+    android:layout_height="66dp" android:layout_weight="1" android:text="MOVIES / VIDEOS /\nSERIES"
+    android:textAllCaps="false" android:textSize="11sp" android:textColor="#FFFFFF"
+    android:backgroundTint="#292D33"/>
+  </LinearLayout>
+  <Button android:id="@+id/iptv_button" android:layout_width="match_parent"
+   android:layout_height="58dp" android:layout_marginTop="6dp" android:text="IPTV  •  LIVE CHANNELS"
+   android:textAllCaps="false" android:textSize="13sp" android:textColor="#FFFFFF"
+   android:backgroundTint="#214B3B"/>
+  <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+   android:text="ADVANCED" android:textColor="#9A9DA5" android:textStyle="bold"
+   android:textSize="11sp" android:paddingTop="18dp" android:paddingBottom="3dp"/>
+  <Button android:id="@+id/drm_button" android:layout_width="match_parent"
+   android:layout_height="44dp" android:text="AUTHORIZED DRM SETTINGS"
+   android:textAllCaps="false" android:textSize="11sp" android:textColor="#FFFFFF"
+   android:backgroundTint="#292D33"/>
+
+
+ </LinearLayout>
+ </ScrollView>
+</FrameLayout>

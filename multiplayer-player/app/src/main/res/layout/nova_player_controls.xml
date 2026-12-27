@@ -1,0 +1,196 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@id/exo_controller"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@android:color/transparent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:paddingStart="8dp"
+        android:paddingEnd="6dp"
+        android:paddingTop="6dp"
+        android:paddingBottom="6dp"
+        android:background="#99000000">
+
+        <ImageButton
+            android:id="@+id/nova_fullscreen"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Enter or exit fullscreen"
+            android:src="@drawable/ic_fullscreen"
+            android:scaleType="centerInside"
+            android:padding="9dp"
+            android:tint="#FFFFFF"
+            android:background="@drawable/nova_icon_button" />
+
+        <TextView
+            android:id="@+id/nova_now_playing"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="Now Playing"
+            android:textColor="#FFFFFF"
+            android:textStyle="bold"
+            android:textSize="14sp"
+            android:maxLines="1"
+            android:ellipsize="end"
+            android:paddingStart="8dp"
+            android:paddingEnd="4dp" />
+
+        <ImageButton
+            android:id="@+id/nova_audio"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Audio tracks"
+            android:src="@android:drawable/ic_lock_silent_mode_off"
+            android:padding="8dp"
+            android:tint="#FFFFFF"
+            android:background="@drawable/nova_icon_button" />
+
+        <ImageButton
+            android:id="@+id/nova_subtitles"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:contentDescription="Subtitle tracks"
+            android:src="@android:drawable/ic_menu_view"
+            android:padding="8dp"
+            android:tint="#FFFFFF"
+            android:background="@drawable/nova_icon_button" />
+
+        <Button
+            android:id="@+id/nova_quality"
+            android:layout_width="42dp"
+            android:layout_height="38dp"
+            android:minHeight="0dp"
+            android:minWidth="0dp"
+            android:text="HD"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="#00000000"
+            android:contentDescription="Video quality" />
+
+        <ImageButton
+            android:id="@+id/nova_quick_settings"
+            android:layout_width="42dp"
+            android:layout_height="40dp"
+            android:contentDescription="More player settings and tools"
+            android:src="@drawable/ic_settings"
+            android:padding="8dp"
+            android:tint="#FFFFFF"
+            android:background="@drawable/nova_icon_button" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom"
+        android:orientation="vertical"
+        android:background="#99000000"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
+        android:paddingTop="5dp"
+        android:paddingBottom="6dp">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center_vertical">
+
+            <TextView
+                android:id="@id/exo_position"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:text="00:00" />
+
+            <androidx.media3.ui.DefaultTimeBar
+                android:id="@id/exo_progress"
+                android:layout_width="0dp"
+                android:layout_height="30dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@id/exo_duration"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:textColor="#FFFFFF"
+                android:textSize="12sp"
+                android:text="00:00" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:gravity="center"
+            android:paddingTop="3dp">
+
+            <ImageButton
+                android:id="@+id/nova_lock"
+                android:layout_width="44dp"
+                android:layout_height="42dp"
+                android:contentDescription="Lock player controls"
+                android:src="@android:drawable/ic_lock_lock"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+
+            <ImageButton
+                android:id="@+id/nova_previous"
+                android:layout_width="52dp"
+                android:layout_height="42dp"
+                android:contentDescription="Previous media"
+                android:src="@android:drawable/ic_media_previous"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+
+            <ImageButton
+                android:id="@+id/nova_bottom_play_pause"
+                android:layout_width="56dp"
+                android:layout_height="44dp"
+                android:contentDescription="Play or pause"
+                android:src="@android:drawable/ic_media_pause"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+
+            <ImageButton
+                android:id="@+id/nova_next"
+                android:layout_width="52dp"
+                android:layout_height="42dp"
+                android:contentDescription="Next media"
+                android:src="@android:drawable/ic_media_next"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+
+            <ImageButton
+                android:id="@+id/nova_fit"
+                android:layout_width="44dp"
+                android:layout_height="42dp"
+                android:contentDescription="Change video fit"
+                android:src="@android:drawable/ic_menu_crop"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+
+            <ImageButton
+                android:id="@+id/nova_pip"
+                android:layout_width="44dp"
+                android:layout_height="42dp"
+                android:contentDescription="Picture in picture"
+                android:src="@android:drawable/ic_menu_view"
+                android:padding="9dp"
+                android:tint="#FFFFFF"
+                android:background="@drawable/nova_icon_button" />
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>
