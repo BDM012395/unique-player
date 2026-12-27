@@ -70,4 +70,7 @@ dependencies {
     // CloudStream 4.6.0 API is pinned for .cs3 binary compatibility.
     // Do not upgrade independently of the extension compatibility test suite.
     implementation("com.github.recloudstream.cloudstream:library:v4.6.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
 }
