@@ -104,7 +104,7 @@ class MainActivity : AppCompatActivity() {
     private val hideGestureIndicator = Runnable { gestureIndicator?.visibility = View.GONE }
     private lateinit var zoomDetector: ScaleGestureDetector
 
-    private data class LibraryEntry(val title: String, val uri: String, val category: String, val isPlaylist: Boolean = false, val logo: String = "", val language: String = "Other", val source: String = "user")
+    private data class LibraryEntry(val title: String, val uri: String, val category: String, val isPlaylist: Boolean = false, val logo: String = "", val language: String = "Other", val source: String = "user", val seriesName: String = "", val seasonName: String = "", val episodeNumber: Int = 0)
     private val libraryEntries = mutableListOf<LibraryEntry>()
     private val iptvLogoCache = object : android.util.LruCache<String, android.graphics.Bitmap>(4 * 1024) {
         override fun sizeOf(key: String, value: android.graphics.Bitmap): Int = value.byteCount / 1024
@@ -764,7 +764,7 @@ class MainActivity : AppCompatActivity() {
                 val item = array.getJSONObject(i)
                 libraryEntries.add(LibraryEntry(
                     item.optString("title"), item.optString("uri"),
-                    item.optString("category", "Movies & Videos"), item.optBoolean("playlist", false), item.optString("logo", ""), item.optString("language", "Other"), item.optString("source", "user")
+                    item.optString("category", "Movies & Videos"), item.optBoolean("playlist", false), item.optString("logo", ""), item.optString("language", "Other"), item.optString("source", "user"), item.optString("seriesName", ""), item.optString("seasonName", ""), item.optInt("episodeNumber", 0)
                 ))
             }
         } catch (_: Exception) { libraryEntries.clear() }
@@ -917,7 +917,7 @@ class MainActivity : AppCompatActivity() {
         val array = JSONArray()
         libraryEntries.forEach { entry ->
             array.put(JSONObject().put("title", entry.title).put("uri", entry.uri)
-                .put("category", entry.category).put("playlist", entry.isPlaylist).put("logo", entry.logo).put("language", entry.language).put("source", entry.source))
+                .put("category", entry.category).put("playlist", entry.isPlaylist).put("logo", entry.logo).put("language", entry.language).put("source", entry.source).put("seriesName", entry.seriesName).put("seasonName", entry.seasonName).put("episodeNumber", entry.episodeNumber))
         }
         libraryPrefs.edit().putString("entries", array.toString()).apply()
     }
@@ -929,56 +929,189 @@ class MainActivity : AppCompatActivity() {
         status.text = "${entry.title} — library में सेव हो गया।"
     }
 
-    private fun showAddLinkDialog() {
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(28, 8, 28, 0)
-        }
-        val titleInput = EditText(this).apply {
-            hint = "Display title (e.g. India vs West Indies)"
-            setSingleLine(true)
-        }
+    private data class LinkPreview(val title: String, val description: String, val image: String, val category: String)
+
+    private fun detectLinkMetadata(rawUrl: String): LinkPreview {
+        val connection = URL(rawUrl).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 9000
+        connection.readTimeout = 9000
+        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+        connection.setRequestProperty("Accept", "text/html,application/vnd.apple.mpegurl,application/x-mpegURL,text/plain,*/*")
+        try {
+            val body = connection.inputStream.bufferedReader().use { it.readText().take(1_500_000) }
+            fun meta(vararg keys: String): String {
+                for (key in keys) {
+                    val k = Regex.escape(key)
+                    val patterns = listOf(
+                        Regex("<meta[^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>", RegexOption.IGNORE_CASE),
+                        Regex("<meta[^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]*>", RegexOption.IGNORE_CASE)
+                    )
+                    for (p in patterns) p.find(body)?.groupValues?.getOrNull(1)?.let {
+                        return android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                    }
+                }
+                return ""
+            }
+            var title = meta("og:title", "twitter:title")
+            if (title.isBlank()) title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .find(body)?.groupValues?.getOrNull(1)?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim() }.orEmpty()
+            val description = meta("og:description", "description", "twitter:description")
+            var image = meta("og:image", "og:image:url", "twitter:image")
+            if (image.startsWith("//")) image = "https:$image"
+            else if (image.startsWith("/")) image = URL(URL(rawUrl), image).toString()
+            if (title.isBlank() && rawUrl.substringBefore('?').endsWith(".m3u8", true)) {
+                title = Regex("""#EXT-X-SESSION-DATA:[^\r\n]*DATA-ID=["'][^"']*(?:title|name)[^"']*["'][^\r\n]*VALUE=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    .find(body)?.groupValues?.getOrNull(1).orEmpty()
+            }
+            if (title.isBlank()) title = URL(rawUrl).host.removePrefix("www.")
+            val search = "$title $description $rawUrl".lowercase()
+            val category = when {
+                listOf("cricket", "football", "soccer", "match", "sports", "ipl", "t20", "india vs", "sri lanka").any { search.contains(it) } -> "Live Sports"
+                listOf("series", "season", "episode").any { search.contains(it) } -> "Series"
+                listOf("movie", "film", "cinema", "trailer").any { search.contains(it) } -> "Movies"
+                else -> "IPTV"
+            }
+            return LinkPreview(title.take(120), description.take(400), image, category)
+        } finally { connection.disconnect() }
+    }
+
+
+
+private fun detectLinkMetadata(rawUrl: String): LinkPreview {
+        val connection = URL(rawUrl).openConnection() as HttpURLConnection
+        connection.instanceFollowRedirects = true
+        connection.connectTimeout = 9000
+        connection.readTimeout = 9000
+        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
+        connection.setRequestProperty("Accept", "text/html,application/vnd.apple.mpegurl,application/x-mpegURL,text/plain,*/*")
+        try {
+            val body = connection.inputStream.bufferedReader().use { it.readText().take(1_500_000) }
+            fun meta(vararg keys: String): String {
+                for (key in keys) {
+                    val k = Regex.escape(key)
+                    val patterns = listOf(
+                        Regex("<meta[^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>", RegexOption.IGNORE_CASE),
+                        Regex("<meta[^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]*>", RegexOption.IGNORE_CASE)
+                    )
+                    for (p in patterns) p.find(body)?.groupValues?.getOrNull(1)?.let {
+                        return android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
+                    }
+                }
+                return ""
+            }
+            var title = meta("og:title", "twitter:title")
+            if (title.isBlank()) title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
+                .find(body)?.groupValues?.getOrNull(1)?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim() }.orEmpty()
+            val description = meta("og:description", "description", "twitter:description")
+            var image = meta("og:image", "og:image:url", "twitter:image")
+            if (image.startsWith("//")) image = "https:$image"
+            else if (image.startsWith("/")) image = URL(URL(rawUrl), image).toString()
+            if (title.isBlank() && rawUrl.substringBefore('?').endsWith(".m3u8", true)) {
+                title = Regex("""#EXT-X-SESSION-DATA:[^\r\n]*DATA-ID=["'][^"']*(?:title|name)[^"']*["'][^\r\n]*VALUE=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
+                    .find(body)?.groupValues?.getOrNull(1).orEmpty()
+            }
+            if (title.isBlank()) title = URL(rawUrl).host.removePrefix("www.")
+            val search = "$title $description $rawUrl".lowercase()
+            val category = when {
+                listOf("cricket", "football", "soccer", "match", "sports", "ipl", "t20", "india vs", "sri lanka").any { search.contains(it) } -> "Live Sports"
+                listOf("series", "season", "episode").any { search.contains(it) } -> "Series"
+                listOf("movie", "film", "cinema", "trailer").any { search.contains(it) } -> "Movies"
+                else -> "IPTV"
+            }
+            return LinkPreview(title.take(120), description.take(400), image, category)
+        } finally { connection.disconnect() }
+    }
+
+
+
+private fun showAddLinkDialog() {
+        val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 8, 28, 0) }
         val linkInput = EditText(this).apply {
-            hint = "Stream URL या MultiPlayer Playback Package paste करें"
+            hint = "Stream URL paste करें"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
-            minLines = 2
-            maxLines = 5
-            setSingleLine(false)
+            minLines = 2; maxLines = 5; setSingleLine(false)
         }
+        val detectButton = Button(this).apply { text = "लिंक से जानकारी पहचानें"; isAllCaps = false }
+        val titleInput = EditText(this).apply { hint = "नाम अपने-आप आएगा (बदल भी सकते हैं)"; setSingleLine(true) }
         val category = Spinner(this)
-        val categories = listOf("Live Sports", "Videos", "IPTV")
+        val categories = listOf("Live Sports", "Movies", "Series", "IPTV")
         category.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, categories)
-        box.addView(titleInput)
-        box.addView(linkInput)
-        box.addView(category)
+        val seriesInput = EditText(this).apply { hint = "Series का नाम"; setSingleLine(true) }
+        val seasonInput = EditText(this).apply { hint = "Season (जैसे Season 1)"; setSingleLine(true) }
+        val episodeInput = EditText(this).apply { hint = "Episode नंबर"; inputType = InputType.TYPE_CLASS_NUMBER; setSingleLine(true) }
+        fun updateSeriesFields() {
+            val visible = categories.getOrNull(category.selectedItemPosition) == "Series"
+            seriesInput.visibility = if (visible) View.VISIBLE else View.GONE
+            seasonInput.visibility = if (visible) View.VISIBLE else View.GONE
+            episodeInput.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+        category.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) { updateSeriesFields() }
+        }
+        val previewStatus = TextView(this).apply {
+            text = "लिंक डालकर Auto Detect दबाएँ। उपलब्ध नाम, इमेज और कैटेगरी अपने-आप भरेंगे।"
+            textSize = 12f; setTextColor(0xFFD9C6E8.toInt()); setPadding(0, dp(6), 0, dp(6))
+        }
+        box.addView(linkInput); box.addView(detectButton); box.addView(titleInput); box.addView(category)
+        box.addView(seriesInput); box.addView(seasonInput); box.addView(episodeInput); box.addView(previewStatus)
+        updateSeriesFields()
+        detectButton.setOnClickListener {
+            val raw = linkInput.text.toString().trim()
+            if (!raw.startsWith("http://", true) && !raw.startsWith("https://", true)) {
+                linkInput.error = "पहले सही HTTP/HTTPS लिंक डालें"; return@setOnClickListener
+            }
+            detectButton.isEnabled = false
+            previewStatus.text = "लिंक की जानकारी खोजी जा रही है…"
+            Thread {
+                try {
+                    val info = detectLinkMetadata(raw)
+                    runOnUiThread {
+                        titleInput.setText(info.title)
+                        category.setSelection(categories.indexOf(info.category).coerceAtLeast(0))
+                        titleInput.tag = info.image
+                        previewStatus.text = buildString {
+                            append("पहचाना गया: \${info.title}")
+                            if (info.description.isNotBlank()) append("\n\${info.description}")
+                            append(if (info.image.isNotBlank()) "\nपोस्टर/इमेज मिली।" else "\nइमेज नहीं मिली; डिफॉल्ट इमेज रहेगी।")
+                        }
+                        detectButton.isEnabled = true
+                    }
+                } catch (_: Exception) {
+                    runOnUiThread {
+                        previewStatus.text = "इस लिंक से जानकारी नहीं मिली। नाम/कैटेगरी खुद भर सकते हैं।"
+                        detectButton.isEnabled = true
+                    }
+                }
+            }.start()
+        }
         AlertDialog.Builder(this).setTitle("Add to Entertainment Library").setView(box)
             .setPositiveButton("SAVE", null).setNegativeButton("CANCEL", null).create().also { dialog ->
                 dialog.setOnShowListener {
                     dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
                         val title = titleInput.text.toString().trim()
                         val link = linkInput.text.toString().trim()
-                        if (title.isBlank()) {
-                            titleInput.error = "Title लिखें"
-                            return@setOnClickListener
-                        }
+                        if (title.isBlank()) { titleInput.error = "Auto Detect करें या नाम लिखें"; return@setOnClickListener }
                         val parsed = try { parseStreamInput(link) } catch (e: Exception) {
-                            linkInput.error = e.message ?: "Playback package पढ़ा नहीं जा सका"
-                            return@setOnClickListener
+                            linkInput.error = e.message ?: "Playback package पढ़ा नहीं जा सका"; return@setOnClickListener
                         }
                         val parsedUri = Uri.parse(parsed.manifestUrl)
                         if (parsedUri.scheme !in listOf("http", "https") || parsedUri.host.isNullOrBlank()) {
-                            linkInput.error = "Valid http/https stream URL या valid playback package डालें"
+                            linkInput.error = "Valid http/https stream URL डालें"; return@setOnClickListener
+                        }
+                        val isPackage = link.startsWith("NOVA_PLAYBACK_V1:")
+                        val isPlaylist = !isPackage && (parsed.manifestUrl.substringBefore('?').endsWith(".m3u", true) ||
+                            parsed.manifestUrl.substringBefore('?').endsWith(".m3u8", true))
+                        val selectedCategory = categories[category.selectedItemPosition]
+                        val seriesName = if (selectedCategory == "Series") seriesInput.text.toString().trim().ifBlank { title } else ""
+                        val seasonName = if (selectedCategory == "Series") seasonInput.text.toString().trim().ifBlank { "Season 1" } else ""
+                        val episodeNumber = if (selectedCategory == "Series") episodeInput.text.toString().trim().toIntOrNull() ?: 0 else 0
+                        if (selectedCategory == "Series" && episodeNumber <= 0) {
+                            episodeInput.error = "Episode नंबर डालें"
                             return@setOnClickListener
                         }
-                        val selected = categories[category.selectedItemPosition]
-                        // A playback package may contain an HLS/M3U8 URL, but it is a
-                        // single playable stream with request/DRM context, not a playlist file.
-                        val isPlaybackPackage = link.startsWith("NOVA_PLAYBACK_V1:")
-                        val isPlaylist = !isPlaybackPackage && (
-                            parsed.manifestUrl.substringBefore('?').endsWith(".m3u", true) ||
-                            parsed.manifestUrl.substringBefore('?').endsWith(".m3u8", true)
-                        )
-                        addLibraryEntry(LibraryEntry(title, link, selected, isPlaylist))
+                        addLibraryEntry(LibraryEntry(title, link, selectedCategory, isPlaylist, titleInput.tag as? String ?: "", "Other", "user", seriesName, seasonName, episodeNumber))
                         dialog.dismiss()
                     }
                 }
@@ -2119,6 +2252,23 @@ class MainActivity : AppCompatActivity() {
             AlertDialog.Builder(this).setTitle(heading)
                 .setMessage("इस section में अभी कोई content सेव नहीं है। ADD LINK या IMPORT से content जोड़ें।")
                 .setPositiveButton("OK", null).show()
+            return
+        }
+        if (category == "Series") {
+            val seriesGroups = entries.groupBy { it.seriesName.ifBlank { it.title } }
+            val seriesNames = seriesGroups.keys.sorted().toTypedArray()
+            AlertDialog.Builder(this).setTitle("Series").setItems(seriesNames) { _, seriesIndex ->
+                val seasons = seriesGroups[seriesNames[seriesIndex]].orEmpty().groupBy { it.seasonName.ifBlank { "Season 1" } }
+                val seasonNames = seasons.keys.sorted().toTypedArray()
+                AlertDialog.Builder(this).setTitle(seriesNames[seriesIndex]).setItems(seasonNames) { _, seasonIndex ->
+                    val episodes = seasons[seasonNames[seasonIndex]].orEmpty().sortedWith(compareBy<LibraryEntry> { if (it.episodeNumber > 0) it.episodeNumber else Int.MAX_VALUE }.thenBy { it.title })
+                    val episodeLabels = episodes.map { if (it.episodeNumber > 0) "Episode ${it.episodeNumber} • ${it.title}" else it.title }.toTypedArray()
+                    AlertDialog.Builder(this).setTitle(seasonNames[seasonIndex]).setItems(episodeLabels) { _, episodeIndex ->
+                        val episode = episodes[episodeIndex]
+                        playSavedStream(episode.uri, episode.title)
+                    }.setNegativeButton("CLOSE", null).show()
+                }.setNegativeButton("CLOSE", null).show()
+            }.setNegativeButton("CLOSE", null).show()
             return
         }
         val labels = entries.map { entry ->
