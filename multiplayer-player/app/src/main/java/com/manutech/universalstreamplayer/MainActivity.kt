@@ -133,17 +133,9 @@ class MainActivity : AppCompatActivity() {
         // Preload an automatic Start.io ad for the pre-roll before video playback; SDK 5.5.2 exposes the listener overload.
         loadStartIoPreRoll()
         // Preload an interstitial instance for section-entry placements.
-        startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
-            ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
-                    startIoInterstitialReady = true
-                }
-                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
-                    startIoInterstitialReady = false
-                }
-            })
-        }
+        loadStartIoInterstitial()
         setContentView(R.layout.activity_main)
+        setupStartIoBanner()
         // One startup interstitial attempt after the first screen is ready; never block app launch.
         window.decorView.postDelayed({ showStartIoInterstitial() }, 1800L)
         rootFrame = findViewById(R.id.root_frame)
@@ -650,6 +642,24 @@ class MainActivity : AppCompatActivity() {
             appendLine("Ad-break currently active: $hlsAdBreakActive")
             appendLine("Last error: ${diagnosticLastError.ifBlank { "None" }}")
             appendLine()
+            appendLine("START.IO BANNER")
+            appendLine("State: $startIoBannerLastState")
+            appendLine("Load success callbacks: $startIoBannerReceiveCount")
+            appendLine("Load failure callbacks: $startIoBannerFailureCount")
+            appendLine("Impressions: $startIoBannerImpressionCount")
+            appendLine("Clicks: $startIoBannerClickCount")
+            appendLine("Last event: $startIoBannerLastEvent")
+            appendLine()
+            appendLine("START.IO INTERSTITIAL")
+            appendLine("State: $startIoInterstitialLastState")
+            appendLine("Load requests: $startIoInterstitialLoadCount")
+            appendLine("Show requests: $startIoInterstitialShowCount")
+            appendLine("Displayed callbacks: $startIoInterstitialDisplayedCount")
+            appendLine("Not displayed callbacks: $startIoInterstitialNotDisplayedCount")
+            appendLine("Loading: $startIoInterstitialLoading")
+            appendLine("Ready: $startIoInterstitialReady")
+            appendLine("Last failure: ${startIoInterstitialLastFailure.ifBlank { "None reported by SDK" }}")
+            appendLine()
             appendLine("START.IO VIDEO PRE-ROLL")
             appendLine("SDK app id configured: 211255189")
             appendLine("Load state: $startIoPreRollLastState")
@@ -923,6 +933,19 @@ class MainActivity : AppCompatActivity() {
     private var lastStartIoInterstitialAt = 0L
     private var startIoInterstitial: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoInterstitialReady = false
+    @Volatile private var startIoInterstitialLoading = false
+    @Volatile private var startIoInterstitialLastState = "NOT_REQUESTED"
+    @Volatile private var startIoInterstitialLastFailure = ""
+    @Volatile private var startIoInterstitialLoadCount = 0
+    @Volatile private var startIoInterstitialShowCount = 0
+    @Volatile private var startIoInterstitialDisplayedCount = 0
+    @Volatile private var startIoInterstitialNotDisplayedCount = 0
+    @Volatile private var startIoBannerLastState = "NOT_INITIALIZED"
+    @Volatile private var startIoBannerReceiveCount = 0
+    @Volatile private var startIoBannerFailureCount = 0
+    @Volatile private var startIoBannerImpressionCount = 0
+    @Volatile private var startIoBannerClickCount = 0
+    @Volatile private var startIoBannerLastEvent = ""
     private var startIoPreRoll: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoPreRollReady = false
     @Volatile private var startIoPreRollLoading = false
@@ -976,6 +999,84 @@ class MainActivity : AppCompatActivity() {
         movieMidRollPending = false
         movieAdHandler.removeCallbacks(movieAdTick)
         if (isMovie) movieAdHandler.postDelayed(movieAdTick, 1000L)
+    }
+
+    private fun setupStartIoBanner() {
+        val container = findViewById<FrameLayout>(R.id.start_io_banner_container)
+        startIoBannerLastState = "LOADING"
+        startIoBannerLastEvent = "Banner view initialization requested"
+        recordAdDiagnostic("BANNER_INIT_REQUEST")
+        try {
+            val banner = com.startapp.sdk.ads.banner.Banner(this, object : com.startapp.sdk.ads.banner.BannerListener {
+                override fun onReceiveAd(view: View) {
+                    startIoBannerReceiveCount++
+                    startIoBannerLastState = "LOADED"
+                    startIoBannerLastEvent = "onReceiveAd"
+                    recordAdDiagnostic("BANNER_LOAD_SUCCESS count=$startIoBannerReceiveCount")
+                }
+                override fun onFailedToReceiveAd(view: View) {
+                    startIoBannerFailureCount++
+                    startIoBannerLastState = "LOAD_FAILED"
+                    startIoBannerLastEvent = "onFailedToReceiveAd"
+                    recordAdDiagnostic("BANNER_LOAD_FAILED count=$startIoBannerFailureCount")
+                }
+                override fun onImpression(view: View) {
+                    startIoBannerImpressionCount++
+                    startIoBannerLastEvent = "onImpression"
+                    recordAdDiagnostic("BANNER_IMPRESSION count=$startIoBannerImpressionCount")
+                }
+                override fun onClick(view: View) {
+                    startIoBannerClickCount++
+                    startIoBannerLastEvent = "onClick"
+                    recordAdDiagnostic("BANNER_CLICK count=$startIoBannerClickCount")
+                }
+            })
+            container.removeAllViews()
+            container.addView(banner, FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT,
+                android.view.Gravity.CENTER
+            ))
+            recordAdDiagnostic("BANNER_VIEW_ATTACHED")
+        } catch (e: Exception) {
+            startIoBannerLastState = "INIT_EXCEPTION"
+            startIoBannerLastEvent = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(240)
+            recordAdDiagnostic("BANNER_INIT_EXCEPTION reason=$startIoBannerLastEvent")
+        }
+    }
+
+    private fun loadStartIoInterstitial() {
+        if (isFinishing || isDestroyed || startIoInterstitialReady || startIoInterstitialLoading) return
+        startIoInterstitialLoading = true
+        startIoInterstitialLoadCount++
+        startIoInterstitialLastState = "LOADING"
+        startIoInterstitialLastFailure = ""
+        recordAdDiagnostic("INTERSTITIAL_LOAD_REQUEST count=$startIoInterstitialLoadCount")
+        try {
+            startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
+                ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
+                        startIoInterstitialLoading = false
+                        startIoInterstitialReady = true
+                        startIoInterstitialLastState = "READY"
+                        recordAdDiagnostic("INTERSTITIAL_LOAD_SUCCESS")
+                    }
+                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
+                        startIoInterstitialLoading = false
+                        startIoInterstitialReady = false
+                        startIoInterstitialLastState = "LOAD_FAILED"
+                        startIoInterstitialLastFailure = ad?.errorMessage?.take(240) ?: "SDK returned no error details"
+                        recordAdDiagnostic("INTERSTITIAL_LOAD_FAILED errorMessage=$startIoInterstitialLastFailure")
+                    }
+                })
+            }
+        } catch (e: Exception) {
+            startIoInterstitialLoading = false
+            startIoInterstitialReady = false
+            startIoInterstitialLastState = "LOAD_EXCEPTION"
+            startIoInterstitialLastFailure = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(240)
+            recordAdDiagnostic("INTERSTITIAL_LOAD_EXCEPTION reason=$startIoInterstitialLastFailure")
+        }
     }
 
     private fun loadStartIoPreRoll() {
@@ -1071,25 +1172,43 @@ class MainActivity : AppCompatActivity() {
         }
         val ad = startIoInterstitial ?: run { onFinished(); return }
         startIoInterstitialReady = false
+        startIoInterstitialShowCount++
+        recordAdDiagnostic("INTERSTITIAL_SHOW_REQUEST count=$startIoInterstitialShowCount")
         lastStartIoInterstitialAt = now
         var finished = false
         fun finishAd() {
             if (finished) return
             finished = true
             if (!isFinishing && !isDestroyed) onFinished()
-            startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-                nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoInterstitialReady = true }
-                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoInterstitialReady = false }
-                })
-            }
+            loadStartIoInterstitial()
         }
-        ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
-            override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { finishAd() } }
-            override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {}
-            override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {}
-            override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { finishAd() } }
-        })
+        try {
+            ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
+                override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) {
+                    recordAdDiagnostic("INTERSTITIAL_HIDDEN")
+                    runOnUiThread { finishAd() }
+                }
+                override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoInterstitialDisplayedCount++
+                    startIoInterstitialLastState = "DISPLAYED"
+                    recordAdDiagnostic("INTERSTITIAL_DISPLAYED count=$startIoInterstitialDisplayedCount")
+                }
+                override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {
+                    recordAdDiagnostic("INTERSTITIAL_CLICKED")
+                }
+                override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoInterstitialNotDisplayedCount++
+                    startIoInterstitialLastState = "NOT_DISPLAYED"
+                    recordAdDiagnostic("INTERSTITIAL_NOT_DISPLAYED count=$startIoInterstitialNotDisplayedCount")
+                    runOnUiThread { finishAd() }
+                }
+            })
+        } catch (e: Exception) {
+            startIoInterstitialLastState = "SHOW_EXCEPTION"
+            startIoInterstitialLastFailure = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(240)
+            recordAdDiagnostic("INTERSTITIAL_SHOW_EXCEPTION reason=$startIoInterstitialLastFailure")
+            finishAd()
+        }
     }
 
     override fun onResume() {
@@ -3982,7 +4101,7 @@ private fun showAddLinkDialog() {
         url.clearFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         isFullscreen = true
-        findViewById<View>(R.id.start_io_banner)?.visibility = View.GONE
+        findViewById<View>(R.id.start_io_banner_container)?.visibility = View.GONE
         savedRootContentPadding = intArrayOf(rootContent.paddingLeft, rootContent.paddingTop, rootContent.paddingRight, rootContent.paddingBottom)
         savedRootScrollPadding = intArrayOf(rootScroll.paddingLeft, rootScroll.paddingTop, rootScroll.paddingRight, rootScroll.paddingBottom)
         rootScroll.scrollTo(0, 0)
@@ -4027,7 +4146,7 @@ private fun showAddLinkDialog() {
     private fun exitFullscreen() {
         if (!isFullscreen) return
         isFullscreen = false
-        findViewById<View>(R.id.start_io_banner)?.visibility = View.VISIBLE
+        findViewById<View>(R.id.start_io_banner_container)?.visibility = View.VISIBLE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
         val keepAwake = getSharedPreferences(PlayerSettingsActivity.PREFS, MODE_PRIVATE)
