@@ -444,9 +444,14 @@ class MainActivity : AppCompatActivity() {
     private var hlsDiagnosticDialog: AlertDialog? = null
     private var hlsDiagnosticOutput: TextView? = null
     private var hlsDiagnosticPolls = 0
-    private var hlsDiagnosticLastResult = "लाइव HLS मॉनिटर playback शुरू होने की प्रतीक्षा में है।"
+    private var hlsDiagnosticLastResult = "लाइव स्ट्रीम मॉनिटर playback शुरू होने की प्रतीक्षा में है।"
     private var hlsAdBreakActive = false
     private var hlsLastAdSignal = ""
+    private val diagnosticEvents = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private var diagnosticSessionStartedAt = 0L
+    private var diagnosticLastFormat = "Unknown"
+    private var diagnosticLastHost = "Unknown"
+    private var diagnosticLastError = ""
     private val hlsDiagnosticInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
     private val hlsDiagnosticPoll = object : Runnable {
         override fun run() {
@@ -469,6 +474,10 @@ class MainActivity : AppCompatActivity() {
                         hlsDiagnosticPolls++
                         hlsDiagnosticLastResult = result.first
                         val markers = result.second
+                        val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+                        diagnosticEvents.add("[$stamp] Poll $hlsDiagnosticPolls: ${result.first.replace('\n', ' ')}")
+                        markers.forEach { diagnosticEvents.add("[$stamp] SIGNAL: $it") }
+                        while (diagnosticEvents.size > 250) diagnosticEvents.removeAt(0)
                         val cueOut = markers.firstOrNull { it.startsWith("CUE-OUT") }
                         val cueIn = markers.any { it.startsWith("CUE-IN") }
                         val scteSignal = markers.firstOrNull { it.startsWith("SCTE-35") || it.startsWith("DATERANGE") }
@@ -581,8 +590,37 @@ class MainActivity : AppCompatActivity() {
         hlsDiagnosticPolls = 0
         hlsAdBreakActive = false
         hlsLastAdSignal = ""
-        hlsDiagnosticLastResult = "Live HLS monitor शुरू हुआ है। Diagnostics बंद कर सकते हैं; playback के दौरान scan जारी रहेगा।"
+        diagnosticEvents.clear()
+        diagnosticSessionStartedAt = System.currentTimeMillis()
+        diagnosticLastFormat = when {
+            currentPlaybackUri?.path.orEmpty().contains(".m3u8", true) -> "HLS"
+            currentPlaybackUri?.path.orEmpty().contains(".mpd", true) -> "DASH"
+            else -> "Other / extension-detected"
+        }
+        diagnosticLastHost = currentPlaybackUri?.host ?: currentPlaybackUri?.scheme ?: "Local media"
+        diagnosticLastError = ""
+        hlsDiagnosticLastResult = "Live stream diagnostic session शुरू हुआ। Playback के दौरान background scan जारी रहेगा।"
+        diagnosticEvents.add("[Session] Format=$diagnosticLastFormat Host=$diagnosticLastHost")
         hlsDiagnosticHandler.post(hlsDiagnosticPoll)
+    }
+
+    private fun buildDiagnosticFinalReport(): String {
+        val duration = if (diagnosticSessionStartedAt > 0L)
+            ((System.currentTimeMillis() - diagnosticSessionStartedAt) / 1000L) else 0L
+        return buildString {
+            appendLine("MULTIPLAYER LIVE STREAM DIAGNOSTIC REPORT")
+            appendLine("Session duration: ${duration}s")
+            appendLine("Stream format: $diagnosticLastFormat")
+            appendLine("Host: $diagnosticLastHost")
+            appendLine("Playback polls: $hlsDiagnosticPolls")
+            appendLine("Ad-break currently active: $hlsAdBreakActive")
+            appendLine("Last error: ${diagnosticLastError.ifBlank { "None" }}")
+            appendLine()
+            appendLine("EVENT LOG (latest 250 entries)")
+            diagnosticEvents.forEach { appendLine(it) }
+            appendLine()
+            appendLine("LIMITATION: Signals are only detectable when exposed by the stream/manifest. This report does not infer ads from video pixels or audio and does not replace broadcaster ads.")
+        }
     }
 
     private fun showHlsDiagnostics() {
@@ -593,14 +631,28 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val output = TextView(this).apply {
-            text = "HLS background monitor: चालू\nPlayback polls: $hlsDiagnosticPolls\n\n$hlsDiagnosticLastResult\n\nडायलॉग बंद करने के बाद भी playback चलते समय मॉनिटर चालू रहेगा।"
+            text = "Background monitor: चालू\nStream: $diagnosticLastFormat\nPlayback polls: $hlsDiagnosticPolls\n\n$hlsDiagnosticLastResult\n\nडायलॉग बंद करने के बाद भी playback चलते समय मॉनिटर जारी रहेगा। Final report में session के signals और errors मिलेंगे।"
             textSize = 14f
             setTextColor(0xFFE5EAF1.toInt())
             setPadding(20, 16, 20, 16)
         }
         val scroll = ScrollView(this).apply { addView(output) }
         val dialog = AlertDialog.Builder(this).setTitle("Live Stream Diagnostics")
-            .setView(scroll).setPositiveButton("Close", null).create()
+            .setView(scroll)
+            .setNeutralButton("FINAL REPORT") { _, _ ->
+                val report = buildDiagnosticFinalReport()
+                android.app.AlertDialog.Builder(this)
+                    .setTitle("Diagnostic Final Report")
+                    .setMessage(report)
+                    .setPositiveButton("COPY REPORT") { _, _ ->
+                        val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                        clipboard.setPrimaryClip(android.content.ClipData.newPlainText("MultiPlayer diagnostic report", report))
+                        Toast.makeText(this, "Final report copied.", Toast.LENGTH_LONG).show()
+                    }
+                    .setNegativeButton("CLOSE", null)
+                    .show()
+            }
+            .setPositiveButton("Close", null).create()
         hlsDiagnosticOutput = output
         hlsDiagnosticDialog = dialog
         dialog.setOnDismissListener {
