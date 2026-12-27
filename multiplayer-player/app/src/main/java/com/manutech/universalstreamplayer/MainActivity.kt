@@ -909,6 +909,21 @@ class MainActivity : AppCompatActivity() {
     private var startIoPreRoll: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoPreRollReady = false
     @Volatile private var startIoPreRollLoading = false
+    @Volatile private var startIoPreRollLoadStartedAt = 0L
+    @Volatile private var startIoPreRollLastState = "NOT_REQUESTED"
+    @Volatile private var startIoPreRollLastFailure = ""
+    @Volatile private var startIoPreRollLoadCount = 0
+    @Volatile private var startIoPreRollShowCount = 0
+    @Volatile private var startIoPreRollDisplayedCount = 0
+    @Volatile private var startIoPreRollNotDisplayedCount = 0
+    @Volatile private var startIoPreRollSkippedCount = 0
+    private val adDiagnosticEvents = java.util.concurrent.CopyOnWriteArrayList<String>()
+    private fun recordAdDiagnostic(message: String) {
+        val stamp = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        adDiagnosticEvents.add("[$stamp] $message")
+        while (adDiagnosticEvents.size > 150) adDiagnosticEvents.removeAt(0)
+        android.util.Log.i("MultiPlayerAds", message)
+    }
     private val movieAdHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var moviePlaybackElapsedMs = 0L
     private var movieLastTickAt = 0L
@@ -949,44 +964,85 @@ class MainActivity : AppCompatActivity() {
     private fun loadStartIoPreRoll() {
         if (isFinishing || isDestroyed || startIoPreRollReady || startIoPreRollLoading) return
         startIoPreRollLoading = true
-        startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-            nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
-                    startIoPreRollLoading = false
-                    startIoPreRollReady = true
-                }
-                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
-                    startIoPreRollLoading = false
-                    startIoPreRollReady = false
-                }
-            })
+        startIoPreRollLoadStartedAt = android.os.SystemClock.elapsedRealtime()
+        startIoPreRollLoadCount++
+        startIoPreRollLastState = "LOADING"
+        startIoPreRollLastFailure = ""
+        recordAdDiagnostic("PRE_ROLL_LOAD_REQUEST count=$startIoPreRollLoadCount")
+        try {
+            startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
+                nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
+                        startIoPreRollLoading = false
+                        startIoPreRollReady = true
+                        startIoPreRollLastState = "READY"
+                        val elapsed = android.os.SystemClock.elapsedRealtime() - startIoPreRollLoadStartedAt
+                        recordAdDiagnostic("PRE_ROLL_LOAD_SUCCESS elapsedMs=$elapsed")
+                    }
+                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
+                        startIoPreRollLoading = false
+                        startIoPreRollReady = false
+                        startIoPreRollLastState = "LOAD_FAILED"
+                        startIoPreRollLastFailure = ad?.toString()?.take(240) ?: "SDK returned no error details"
+                        recordAdDiagnostic("PRE_ROLL_LOAD_FAILED reason=$startIoPreRollLastFailure")
+                    }
+                })
+            }
+        } catch (e: Exception) {
+            startIoPreRollLoading = false
+            startIoPreRollReady = false
+            startIoPreRollLastState = "LOAD_EXCEPTION"
+            startIoPreRollLastFailure = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(240)
+            recordAdDiagnostic("PRE_ROLL_LOAD_EXCEPTION reason=$startIoPreRollLastFailure")
         }
     }
 
     private fun showStartIoPreRoll(onContinue: () -> Unit) {
         val ad = startIoPreRoll
         if (isFinishing || isDestroyed || isInPictureInPictureMode || ad == null || !startIoPreRollReady) {
-            // Never block playback when the network has no video-ad inventory.
-            // Retry loading for the next playback attempt if the previous request failed.
+            startIoPreRollSkippedCount++
+            recordAdDiagnostic("PRE_ROLL_SKIPPED state=$startIoPreRollLastState ready=$startIoPreRollReady loading=$startIoPreRollLoading reason=ad_not_ready")
             loadStartIoPreRoll()
             onContinue()
             return
         }
         startIoPreRollReady = false
+        startIoPreRollShowCount++
+        recordAdDiagnostic("PRE_ROLL_SHOW_REQUEST count=$startIoPreRollShowCount")
         var continued = false
         fun continuePlayback() {
             if (continued) return
             continued = true
             if (!isFinishing && !isDestroyed) onContinue()
-            // Load the next video-only ad for the next video start.
             loadStartIoPreRoll()
         }
-        ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
-            override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { continuePlayback() } }
-            override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {}
-            override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {}
-            override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { continuePlayback() } }
-        })
+        try {
+            ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
+                override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) {
+                    recordAdDiagnostic("PRE_ROLL_HIDDEN")
+                    runOnUiThread { continuePlayback() }
+                }
+                override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoPreRollDisplayedCount++
+                    startIoPreRollLastState = "DISPLAYED"
+                    recordAdDiagnostic("PRE_ROLL_DISPLAYED count=$startIoPreRollDisplayedCount")
+                }
+                override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {
+                    recordAdDiagnostic("PRE_ROLL_CLICKED")
+                }
+                override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoPreRollNotDisplayedCount++
+                    startIoPreRollLastState = "NOT_DISPLAYED"
+                    recordAdDiagnostic("PRE_ROLL_NOT_DISPLAYED count=$startIoPreRollNotDisplayedCount")
+                    runOnUiThread { continuePlayback() }
+                }
+            })
+        } catch (e: Exception) {
+            startIoPreRollLastState = "SHOW_EXCEPTION"
+            startIoPreRollLastFailure = "${e.javaClass.simpleName}: ${e.message.orEmpty()}".take(240)
+            recordAdDiagnostic("PRE_ROLL_SHOW_EXCEPTION reason=$startIoPreRollLastFailure")
+            continuePlayback()
+        }
     }
 
     private fun showStartIoInterstitial(onFinished: () -> Unit = {}) {
