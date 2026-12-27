@@ -807,6 +807,7 @@ class MainActivity : AppCompatActivity() {
             })
         }
         action("ADD REPOSITORY", "Paste a CloudStream repository manifest URL") { promptAddCloudStreamRepository() }
+        action("MANAGE REPOSITORIES", "View or remove added extension repositories") { showCloudStreamRepositories() }
         action("BROWSE EXTENSIONS", "Find available extensions from your added repositories") { browseCloudStreamExtensions() }
         action("INSTALLED EXTENSIONS", "View or remove installed extension packages") { showInstalledCloudStreamExtensions() }
         action("MANAGE PROVIDERS", "Enable or disable providers registered by installed extensions") { showProviderManager() }
@@ -847,6 +848,28 @@ class MainActivity : AppCompatActivity() {
                 }
                 dialog.show()
             }
+    }
+
+    private fun showCloudStreamRepositories() {
+        val urls = cloudStreamCatalog.repositoryUrls()
+        if (urls.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("No repositories have been added.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Extension repositories")
+            .setItems(urls.toTypedArray()) { _, index ->
+                val selected = urls[index]
+                AlertDialog.Builder(this)
+                    .setTitle("Remove repository?")
+                    .setMessage(selected + "\n\nInstalled extensions from this repository will remain installed.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("REMOVE") { _, _ ->
+                        cloudStreamCatalog.removeRepository(selected)
+                        Toast.makeText(this, "Repository removed", Toast.LENGTH_SHORT).show()
+                    }.show()
+            }.show()
     }
 
     private fun browseCloudStreamExtensions() {
