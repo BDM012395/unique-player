@@ -23,6 +23,15 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Verify release version and update manifest stay aligned
+        run: |
+          set -euo pipefail
+          grep -Eq 'versionCode = 6' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.0.5"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.0.5"' multiplayer-latest.json
+          grep -Eq '"versionCode": 6' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.0.5/app-release.apk' multiplayer-latest.json
+
       - name: Set up Java 17
         uses: actions/setup-java@v4
         with:
