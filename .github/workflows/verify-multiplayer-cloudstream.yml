@@ -6,6 +6,11 @@ on:
     paths:
       - "multiplayer-player/**"
       - ".github/workflows/verify-multiplayer-cloudstream.yml"
+  pull_request:
+    branches: [multiplayer]
+    paths:
+      - "multiplayer-player/**"
+      - ".github/workflows/verify-multiplayer-cloudstream.yml"
   workflow_dispatch:
 
 permissions:
