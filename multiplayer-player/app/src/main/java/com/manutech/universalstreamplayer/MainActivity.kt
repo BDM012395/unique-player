@@ -125,6 +125,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Test ads only while validating the integration; disable before production release.
+        com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
+        com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189", false)
         setContentView(R.layout.activity_main)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
@@ -244,10 +247,11 @@ class MainActivity : AppCompatActivity() {
             refreshRemoteMediaCatalog {
                 status.text = "Live TV & Sports तैयार है।"
                 showRemoteMediaGrid("Live TV & Sports")
+                showStartIoInterstitial()
             }
         }
-        findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories() }
-        findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories() }
+        findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories(); showStartIoInterstitial() }
+        findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
         findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
         handleIncomingVideoIntent(intent)
@@ -705,6 +709,15 @@ class MainActivity : AppCompatActivity() {
         catch (_: android.content.ActivityNotFoundException) {
             AlertDialog.Builder(this).setTitle("Browser not available").setMessage("Please open this link in your browser:\n$downloadUrl").setPositiveButton("OK", null).show()
         }
+    }
+
+    private var lastStartIoInterstitialAt = 0L
+
+    private fun showStartIoInterstitial() {
+        val now = System.currentTimeMillis()
+        if (isFinishing || isFullscreen || isInPictureInPictureMode || now - lastStartIoInterstitialAt < 120_000L) return
+        lastStartIoInterstitialAt = now
+        com.startapp.sdk.adsbase.StartAppAd.showAd(this)
     }
 
     override fun onResume() {
@@ -3580,6 +3593,7 @@ private fun showAddLinkDialog() {
         url.clearFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         isFullscreen = true
+        findViewById<View>(R.id.start_io_banner)?.visibility = View.GONE
         savedRootContentPadding = intArrayOf(rootContent.paddingLeft, rootContent.paddingTop, rootContent.paddingRight, rootContent.paddingBottom)
         savedRootScrollPadding = intArrayOf(rootScroll.paddingLeft, rootScroll.paddingTop, rootScroll.paddingRight, rootScroll.paddingBottom)
         rootScroll.scrollTo(0, 0)
@@ -3624,6 +3638,7 @@ private fun showAddLinkDialog() {
     private fun exitFullscreen() {
         if (!isFullscreen) return
         isFullscreen = false
+        findViewById<View>(R.id.start_io_banner)?.visibility = View.VISIBLE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
         val keepAwake = getSharedPreferences(PlayerSettingsActivity.PREFS, MODE_PRIVATE)
