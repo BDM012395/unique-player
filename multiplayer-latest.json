@@ -1,7 +1,7 @@
 {
-  "version": "1.0.4",
-  "versionCode": 5,
+  "version": "1.0.5",
+  "versionCode": 6,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.4/app-release.apk",
-  "releaseNotes": "Adds automatic Start.io video-only pre-roll ads before video playback. In-app update installation flow is retained."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.5/app-release.apk",
+  "releaseNotes": "Fixes the in-app update handoff: the official APK download opens in Google Chrome for the standard Android download and install flow."
 }
