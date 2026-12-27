@@ -1,7 +1,7 @@
 {
-  "version": "1.0.6",
-  "versionCode": 7,
+  "version": "1.0.7",
+  "versionCode": 8,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.6/app-release.apk",
-  "releaseNotes": "Adds a startup interstitial ad attempt and a movie-only interstitial after every 30 minutes of actual playback. Existing pre-roll ads remain. Live TV and Live Sports do not receive the movie mid-roll."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.7/app-release.apk",
+  "releaseNotes": "Adds local HLS playlist diagnostics for CUE-OUT, CUE-IN, SCTE-35 and DATERANGE ad markers. Detection only; broadcaster ad replacement is not enabled."
 }
