@@ -53,13 +53,29 @@ internal class CloudStreamPluginRuntime(
     }
     private val loaded = ConcurrentHashMap<String, LoadedPlugin>()
 
-    suspend fun install(plugin: CloudStreamSitePlugin): InstalledCloudStreamExtension {
-        val installed = repositoryClient.installExtension(plugin)
-        val loadedOk = load(installed.packageFile)
-        check(loadedOk) {
-            "The extension package was installed, but its CloudStream plugin class could not be loaded."
+    suspend fun install(plugin: CloudStreamSitePlugin): InstalledCloudStreamExtension = withContext(Dispatchers.IO) {
+        val safeName = plugin.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
+            .take(80).ifBlank { throw IllegalArgumentException("Invalid extension name") }
+        val folder = File(context.filesDir, "cloudstream/extensions/$safeName")
+        val existing = File(folder, "$safeName.cs3")
+        val backup = if (existing.isFile) File.createTempFile("extension-rollback-", ".cs3", context.cacheDir) else null
+        if (backup != null) existing.copyTo(backup, overwrite = true)
+        try {
+            val installed = repositoryClient.installExtension(plugin)
+            load(installed.packageFile)
+            installed
+        } catch (error: Throwable) {
+            val installedPath = File(folder, "$safeName.cs3")
+            if (backup != null && backup.isFile) {
+                backup.copyTo(installedPath, overwrite = true)
+                runCatching { load(installedPath) }
+            } else {
+                installedPath.delete()
+            }
+            throw error
+        } finally {
+            backup?.delete()
         }
-        return installed
     }
 
     suspend fun loadInstalledExtensions(): List<String> = withContext(Dispatchers.IO) {
