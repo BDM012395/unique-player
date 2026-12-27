@@ -118,6 +118,25 @@ internal class CloudStreamPluginRuntime(
         true
     }
 
+    fun installedPackageFiles(): List<File> {
+        val root = File(context.filesDir, "cloudstream/extensions")
+        return root.listFiles()?.filter { it.isDirectory }
+            ?.flatMap { folder -> folder.listFiles { file -> file.isFile && file.extension.equals("cs3", true) }?.toList() ?: emptyList() }
+            ?: emptyList()
+    }
+
+    suspend fun removeExtension(packageFile: File): Boolean {
+        val canonical = packageFile.canonicalFile
+        val root = File(context.filesDir, "cloudstream/extensions").canonicalFile
+        require(canonical.path.startsWith(root.path + File.separator)) {
+            "Extension package is outside the private extension directory"
+        }
+        unload(canonical)
+        return withContext(Dispatchers.IO) {
+            canonical.delete()
+        }
+    }
+
     fun providers(): List<MainAPI> {
         val loadedPaths = loaded.keys.toSet()
         return APIHolder.allProviders
