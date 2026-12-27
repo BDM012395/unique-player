@@ -1,7 +1,7 @@
 {
-  "version": "1.1.0",
-  "versionCode": 11,
+  "version": "1.1.1",
+  "versionCode": 12,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.0/app-release.apk",
-  "releaseNotes": "Uses Android Download Manager for APK updates without opening Chrome. HLS marker monitoring continues during playback; ad replacement is not enabled."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.1/app-release.apk",
+  "releaseNotes": "Uses Android Download Manager for APK updates. Expanded HLS and DASH EventStream/SCTE-35 diagnostic logging with copyable final report. Start.io video pre-roll plays where ad inventory is available; provider controls ad duration."
 }
