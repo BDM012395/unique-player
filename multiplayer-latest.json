@@ -1,7 +1,7 @@
 {
-  "version": "1.0.2",
-  "versionCode": 3,
+  "version": "1.0.3",
+  "versionCode": 4,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.2/app-release.apk",
-  "releaseNotes": "Start.io SDK 6.0.0 integration with test banner ads and rate-limited interstitial placements. Existing playback and updater preserved."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.3/app-release.apk",
+  "releaseNotes": "Fixes in-app APK installation flow: requests Android permission when needed and reopens the verified downloaded APK installer."
 }
