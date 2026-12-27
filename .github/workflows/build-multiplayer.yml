@@ -1,4 +1,4 @@
-name: Build MultiPlayer APK
+name: Build MultiPlayer Signed Release
 
 on:
   workflow_dispatch:
@@ -30,28 +30,47 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build installable MultiPlayer APK
+      - name: Configure the existing UNIQUE PLAYER release signing key
+        env:
+          UNIQUE_KEYSTORE_BASE64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+          UNIQUE_KEYSTORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          UNIQUE_KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          UNIQUE_KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          test -n "$UNIQUE_KEYSTORE_BASE64"
+          test -n "$UNIQUE_KEYSTORE_PASSWORD"
+          test -n "$UNIQUE_KEY_ALIAS"
+          test -n "$UNIQUE_KEY_PASSWORD"
+          echo "$UNIQUE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/unique-player-release.jks"
+          chmod 600 "$RUNNER_TEMP/unique-player-release.jks"
+          echo "MULTIPLAYER_KEYSTORE_PATH=$RUNNER_TEMP/unique-player-release.jks" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEYSTORE_PASSWORD=$UNIQUE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEY_ALIAS=$UNIQUE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEY_PASSWORD=$UNIQUE_KEY_PASSWORD" >> "$GITHUB_ENV"
+
+      - name: Build signed release APK
         working-directory: multiplayer-player
-        run: gradle --no-daemon clean assembleDebug
+        run: gradle --no-daemon clean assembleRelease
 
       - name: Set up Android SDK Build Tools
         uses: android-actions/setup-android@v4
         with:
           packages: 'build-tools;35.0.0'
 
-      - name: Verify APK signature and package
+      - name: Verify signed release APK
         run: |
           set -euo pipefail
-          APK="multiplayer-player/app/build/outputs/apk/debug/app-debug.apk"
+          APK="multiplayer-player/app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           APKSIGNER="$(find "$ANDROID_HOME/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
           test -x "$APKSIGNER"
           "$APKSIGNER" verify --verbose --print-certs "$APK"
           sha256sum "$APK"
 
-      - name: Upload installable MultiPlayer APK
+      - name: Upload signed release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MULTIPLAYER-INSTALLABLE-APK
-          path: multiplayer-player/app/build/outputs/apk/debug/app-debug.apk
+          name: MULTIPLAYER-SIGNED-RELEASE-APK
+          path: multiplayer-player/app/build/outputs/apk/release/app-release.apk
           retention-days: 90
