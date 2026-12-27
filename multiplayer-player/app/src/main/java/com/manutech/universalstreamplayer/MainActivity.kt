@@ -978,53 +978,6 @@ class MainActivity : AppCompatActivity() {
 
 
 
-private fun detectLinkMetadata(rawUrl: String): LinkPreview {
-        val connection = URL(rawUrl).openConnection() as HttpURLConnection
-        connection.instanceFollowRedirects = true
-        connection.connectTimeout = 9000
-        connection.readTimeout = 9000
-        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36")
-        connection.setRequestProperty("Accept", "text/html,application/vnd.apple.mpegurl,application/x-mpegURL,text/plain,*/*")
-        try {
-            val body = connection.inputStream.bufferedReader().use { it.readText().take(1_500_000) }
-            fun meta(vararg keys: String): String {
-                for (key in keys) {
-                    val k = Regex.escape(key)
-                    val patterns = listOf(
-                        Regex("<meta[^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]*>", RegexOption.IGNORE_CASE),
-                        Regex("<meta[^>]+content\\s*=\\s*['\"]([^'\"]+)['\"][^>]+(?:property|name)\\s*=\\s*['\"]$k['\"][^>]*>", RegexOption.IGNORE_CASE)
-                    )
-                    for (p in patterns) p.find(body)?.groupValues?.getOrNull(1)?.let {
-                        return android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim()
-                    }
-                }
-                return ""
-            }
-            var title = meta("og:title", "twitter:title")
-            if (title.isBlank()) title = Regex("<title[^>]*>(.*?)</title>", setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-                .find(body)?.groupValues?.getOrNull(1)?.let { android.text.Html.fromHtml(it, android.text.Html.FROM_HTML_MODE_LEGACY).toString().trim() }.orEmpty()
-            val description = meta("og:description", "description", "twitter:description")
-            var image = meta("og:image", "og:image:url", "twitter:image")
-            if (image.startsWith("//")) image = "https:$image"
-            else if (image.startsWith("/")) image = URL(URL(rawUrl), image).toString()
-            if (title.isBlank() && rawUrl.substringBefore('?').endsWith(".m3u8", true)) {
-                title = Regex("""#EXT-X-SESSION-DATA:[^\r\n]*DATA-ID=["'][^"']*(?:title|name)[^"']*["'][^\r\n]*VALUE=["']([^"']+)["']""", RegexOption.IGNORE_CASE)
-                    .find(body)?.groupValues?.getOrNull(1).orEmpty()
-            }
-            if (title.isBlank()) title = URL(rawUrl).host.removePrefix("www.")
-            val search = "$title $description $rawUrl".lowercase()
-            val category = when {
-                listOf("cricket", "football", "soccer", "match", "sports", "ipl", "t20", "india vs", "sri lanka").any { search.contains(it) } -> "Live Sports"
-                listOf("series", "season", "episode").any { search.contains(it) } -> "Series"
-                listOf("movie", "film", "cinema", "trailer").any { search.contains(it) } -> "Movies"
-                else -> "IPTV"
-            }
-            return LinkPreview(title.take(120), description.take(400), image, category)
-        } finally { connection.disconnect() }
-    }
-
-
-
 private fun showAddLinkDialog() {
         val box = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 8, 28, 0) }
         val linkInput = EditText(this).apply {
