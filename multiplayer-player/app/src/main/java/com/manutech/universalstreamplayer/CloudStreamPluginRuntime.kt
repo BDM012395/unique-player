@@ -8,6 +8,7 @@ import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
 import com.lagradost.cloudstream3.LoadResponse
 import com.lagradost.cloudstream3.MainPageRequest
+import com.lagradost.cloudstream3.app
 import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
@@ -24,6 +25,8 @@ import org.json.JSONObject
 import java.io.File
 import java.util.concurrent.ConcurrentHashMap
 import java.util.zip.ZipFile
+import java.util.concurrent.TimeUnit
+import okhttp3.OkHttpClient
 
 /**
  * Executes installed CloudStream .cs3 packages against the pinned CloudStream 4.6.0 API.
@@ -53,6 +56,17 @@ internal class CloudStreamPluginRuntime(
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     }
     private val loaded = ConcurrentHashMap<String, LoadedPlugin>()
+
+    init {
+        // Initialize the shared CloudStream Requests client with normal TLS validation.
+        // Do not use CloudStream's optional insecure-SSL client.
+        app.baseClient = OkHttpClient.Builder()
+            .followRedirects(true)
+            .followSslRedirects(true)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build()
+    }
 
     suspend fun install(plugin: CloudStreamSitePlugin): InstalledCloudStreamExtension = withContext(Dispatchers.IO) {
         val safeName = plugin.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
