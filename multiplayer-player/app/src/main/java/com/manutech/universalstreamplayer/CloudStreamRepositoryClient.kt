@@ -64,8 +64,7 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
             require(plugin.status != 0) { "This extension is marked unavailable by its repository" }
             val sourceUrl = requireHttpsUrl(plugin.url)
             val root = File(context.filesDir, "cloudstream/extensions").canonicalFile
-            val safeName = plugin.internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_")
-                .take(80).ifBlank { throw IllegalArgumentException("Invalid extension name") }
+            val safeName = cloudStreamSafeFolderName(plugin.internalName)
             val directory = File(root, safeName).canonicalFile
             require(directory.parentFile == root) { "Invalid extension storage path" }
             if (!directory.exists() && !directory.mkdirs()) {
@@ -137,7 +136,7 @@ internal class CloudStreamRepositoryClient(private val context: Context) {
                         "Extension archive expands beyond the allowed size"
                     }
                     if (normalized == "manifest.json") {
-                        require(entry.size in 1..64_000) { "Extension manifest has an invalid size" }
+                        require(entry.size in 1L..64_000L) { "Extension manifest has an invalid size" }
                         manifestText = zip.getInputStream(entry).bufferedReader(Charsets.UTF_8).use { it.readText() }
                     }
                 }
