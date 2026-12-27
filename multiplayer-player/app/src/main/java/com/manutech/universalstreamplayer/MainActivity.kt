@@ -1207,7 +1207,8 @@ class MainActivity : AppCompatActivity() {
                         headers,
                         displayTitle = title,
                         incomingDrmInfo = drm,
-                        isMovieContent = true
+                        isMovieContent = true,
+                        externalSubtitles = subtitles
                     )
                 }.show()
         }
@@ -4096,7 +4097,8 @@ private fun showAddLinkDialog() {
         playbackGeneration: Int? = null,
         allowSavedLicenseFallback: Boolean = false,
         skipPreRoll: Boolean = false,
-        isMovieContent: Boolean = false
+        isMovieContent: Boolean = false,
+        externalSubtitles: List<com.lagradost.cloudstream3.SubtitleFile> = emptyList()
     ) {
         playerContainer.visibility = View.VISIBLE
         val activeGeneration = playbackGeneration ?: synchronized(this) {
@@ -4183,6 +4185,22 @@ private fun showAddLinkDialog() {
         val item = MediaItem.Builder().setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(resolvedTitle).build()).apply {
             if (mime != null) setMimeType(mime)
+            externalSubtitles.forEach { subtitle ->
+                val extension = Uri.parse(subtitle.url).lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+                val subtitleMime = when (extension) {
+                    "srt" -> MimeTypes.APPLICATION_SUBRIP
+                    "ssa", "ass" -> "text/x-ssa"
+                    "ttml", "xml" -> MimeTypes.APPLICATION_TTML
+                    else -> MimeTypes.TEXT_VTT
+                }
+                addSubtitleConfiguration(
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
+                        .setMimeType(subtitleMime)
+                        .setLanguage(subtitle.langTag ?: subtitle.lang)
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build()
+                )
+            }
             val uuid = if (inlineClearKey != null) null else selectedDrmUuid
             val license = selectedLicenseUrl
             if (uuid != null && !license.isNullOrBlank()) {
