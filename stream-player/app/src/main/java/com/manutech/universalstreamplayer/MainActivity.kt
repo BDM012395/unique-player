@@ -118,6 +118,9 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Start.io test mode is enabled for this development build only.
+        com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
+        com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189", false)
         setContentView(R.layout.activity_main)
         rootFrame = findViewById(R.id.root_frame)
         rootContent = findViewById(R.id.root_content)
@@ -234,9 +237,9 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.live_sports_button).setOnClickListener {
             refreshRemoteMediaCatalog { showLibrary("Live Sports") }
         }
-        findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories() }
+        findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories(); showStartIoInterstitial() }
         findViewById<Button>(R.id.iptv_button).setOnClickListener {
-            refreshRemoteMediaCatalog { showIptvCategories() }
+            refreshRemoteMediaCatalog { showIptvCategories(); showStartIoInterstitial() }
         }
         findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
