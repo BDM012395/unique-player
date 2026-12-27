@@ -15,6 +15,7 @@ import android.os.Build
 import android.util.Rational
 import android.content.pm.ActivityInfo
 import android.view.View
+import android.view.ViewGroup
 import android.view.ScaleGestureDetector
 import android.view.WindowManager
 import android.text.InputType
@@ -48,6 +49,12 @@ import androidx.media3.ui.PlayerView
 import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import android.util.Base64
 
 @UnstableApi
 class MainActivity : AppCompatActivity() {
@@ -232,7 +239,13 @@ class MainActivity : AppCompatActivity() {
         findViewById<Button>(R.id.import_file_button).setOnClickListener {
             mediaPicker.launch(arrayOf("video/*","audio/*"))
         }
-        findViewById<Button>(R.id.live_sports_button).setOnClickListener { showLibrary("Live Sports") }
+        findViewById<Button>(R.id.live_sports_button).setOnClickListener {
+            status.text = "Live TV & Sports कैटलॉग लोड हो रहा है…"
+            refreshRemoteMediaCatalog {
+                status.text = "Live TV & Sports तैयार है।"
+                showRemoteMediaGrid("Live TV & Sports")
+            }
+        }
         findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories() }
         findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories() }
         findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
@@ -294,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         incoming.getStringExtra("media_user_agent")?.takeIf { it.isNotBlank() }?.let { intentHeaders["User-Agent"] = it }
         incoming.getStringExtra("media_referer")?.takeIf { it.isNotBlank() }?.let { intentHeaders["Referer"] = it }
         incoming.getStringExtra("media_cookie")?.takeIf { it.isNotBlank() }?.let { intentHeaders["Cookie"] = it }
-        // Optional JSON header map used by the CloudStream DRM player integration.
+        // Optional JSON header map supplied by compatible external media senders.
         incoming.getStringExtra("media_headers")?.takeIf { it.isNotBlank() }?.let { raw ->
             runCatching {
                 val obj = JSONObject(raw)
@@ -307,7 +320,7 @@ class MainActivity : AppCompatActivity() {
 
         var sharedUri: Uri? = explicitMediaUrl?.let { Uri.parse(it) } ?: incoming.data
 
-        // CloudStream and other senders are inconsistent: even ACTION_VIEW may put
+        // External senders are inconsistent: even ACTION_VIEW may put
         // the media URI in EXTRA_STREAM, ClipData or EXTRA_TEXT instead of data.
         // Inspect every supported carrier for VIEW and SEND actions before opening
         // the player, so the app never silently launches with an empty media target.
@@ -333,10 +346,10 @@ class MainActivity : AppCompatActivity() {
             action == android.content.Intent.ACTION_SEND ||
             action == android.content.Intent.ACTION_SEND_MULTIPLE) {
             if (sharedUri == null) {
-                val detail = "External app opened All in One Player but did not provide a media URL (action=$action, type=${incoming.type ?: "none"})."
+                val detail = "An external app opened MultiPlayer but did not provide a media URL (action=$action, type=${incoming.type ?: "none"})."
                 status.text = detail
                 android.util.Log.e("UniversalPlayerIntent", "$detail extras=${incoming.extras?.keySet()?.joinToString() ?: "none"}")
-                Toast.makeText(this, "CloudStream ने वीडियो लिंक नहीं भेजी। Share/Open with में URL भेजें।", Toast.LENGTH_LONG).show()
+                Toast.makeText(this, "वीडियो लिंक नहीं मिली। Share/Open with में URL भेजें।", Toast.LENGTH_LONG).show()
                 setPlayerOnlyVisible(false)
                 return
             }
@@ -429,15 +442,13 @@ class MainActivity : AppCompatActivity() {
             panel.addView(View(this).apply { setBackgroundColor(0xFF26364A.toInt()) }, LinearLayout.LayoutParams(-1, 1))
         }
         panel.addView(TextView(this).apply {
-            text = "ALL IN ONE PLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
+            text = "MULTIPLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
         })
         item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
             startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
         }
         item("App Updates & About", "App version, latest APK and update information") { showAboutScreen() }
-        item("IPTV", "Live channel categories") { showIptvCategories() }
-        item("Live Sports", "Sports library") { showLibrary("Live Sports") }
         drawer.setContentView(panel)
         drawer.window?.let { window ->
             window.setBackgroundDrawableResource(android.R.color.transparent)
@@ -448,12 +459,13 @@ class MainActivity : AppCompatActivity() {
         drawer.window?.setLayout((300 * resources.displayMetrics.density).toInt(), android.view.WindowManager.LayoutParams.MATCH_PARENT)
     }
 
+
     private fun showAboutScreen() {
         val info = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = info.versionName ?: "Unknown"
         val installedCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
         val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 8) }
-        panel.addView(TextView(this).apply { text = "ALL IN ONE PLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
+        panel.addView(TextView(this).apply { text = "MULTIPLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
         panel.addView(TextView(this).apply { text = "Installed Version: $installedVersion (Build $installedCode)"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 10, 0, 8) })
         val latestStatus = TextView(this).apply { text = "Latest Available Version: Tap Check for Updates"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 4, 0, 12) }
         panel.addView(latestStatus)
@@ -471,13 +483,13 @@ class MainActivity : AppCompatActivity() {
         panel.addView(Button(this).apply {
             text = "SHARE APP"
             setOnClickListener {
-                val downloadLink = "https://github.com/BDM012395/Office-Master/releases/latest/download/All-in-One-Player.apk"
+                val downloadLink = "https://github.com/BDM012395/unique-player/releases/latest/download/MultiPlayer.apk"
                 val sendIntent = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
                     type = "text/plain"
-                    putExtra(android.content.Intent.EXTRA_SUBJECT, "All in One Player")
-                    putExtra(android.content.Intent.EXTRA_TEXT, "Download All in One Player:\n$downloadLink")
+                    putExtra(android.content.Intent.EXTRA_SUBJECT, "Ultimate Player Admin")
+                    putExtra(android.content.Intent.EXTRA_TEXT, "Download Ultimate Player Admin:\n$downloadLink")
                 }
-                startActivity(android.content.Intent.createChooser(sendIntent, "Share All in One Player"))
+                startActivity(android.content.Intent.createChooser(sendIntent, "Share Ultimate Player Admin"))
             }
         })
         val aboutDialog = AlertDialog.Builder(this).setTitle("About").setView(panel).setPositiveButton("CLOSE", null).create()
@@ -503,7 +515,7 @@ class MainActivity : AppCompatActivity() {
             var connection: java.net.HttpURLConnection? = null
             try {
                 // Use GitHub Contents API instead of raw CDN, which served stale latest.json.
-                val endpoint = "https://api.github.com/repos/BDM012395/Office-Master/contents/all-in-one-player/latest.json?ref=all-in-one-player&nocache=" + System.currentTimeMillis()
+                val endpoint = "https://api.github.com/repos/BDM012395/unique-player/contents/multiplayer-latest.json?ref=multiplayer&nocache=" + System.currentTimeMillis()
                 connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     instanceFollowRedirects = true
@@ -514,7 +526,7 @@ class MainActivity : AppCompatActivity() {
                     setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
                     setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
                     setRequestProperty("Pragma", "no-cache")
-                    setRequestProperty("User-Agent", "AllInOnePlayer-UpdateChecker")
+                    setRequestProperty("User-Agent", "UniversalPlayer-UpdateChecker")
                 }
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) {
@@ -529,11 +541,12 @@ class MainActivity : AppCompatActivity() {
                 val body = String(android.util.Base64.decode(encodedManifest, android.util.Base64.DEFAULT), Charsets.UTF_8)
                 val manifest = JSONObject(body)
                 val latestVersion = manifest.optString("version", "").trim()
+                val targetPackage = manifest.optString("packageName", "").trim()
                 val latestCode = manifest.optLong("versionCode", 0L)
                 val apkUrl = manifest.optString("apkUrl", "").trim()
                 val notes = manifest.optString("releaseNotes", "").trim()
-                if (latestVersion.isBlank() || latestCode <= 0L || !apkUrl.startsWith("https://")) {
-                    throw IllegalStateException("The official update manifest is incomplete or invalid.")
+                if (latestVersion.isBlank() || latestCode <= 0L || targetPackage != packageName || !apkUrl.startsWith("https://") || !apkUrl.startsWith("https://github.com/BDM012395/unique-player/releases/download/")) {
+                    throw IllegalStateException("The official update manifest is invalid or belongs to a different app.")
                 }
                 runOnUiThread {
                     checkButton.isEnabled = true
@@ -544,11 +557,7 @@ class MainActivity : AppCompatActivity() {
                         downloadButton.visibility = View.VISIBLE
                         downloadButton.text = "DOWNLOAD v$latestVersion"
                         downloadButton.setOnClickListener {
-                            try {
-                                startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(apkUrl)))
-                            } catch (e: Exception) {
-                                Toast.makeText(this, "Could not open the APK download: ${e.message.orEmpty()}", Toast.LENGTH_LONG).show()
-                            }
+                            downloadAndInstallUpdate(apkUrl, downloadButton, statusView)
                         }
                     } else {
                         statusView.append("\nYou are up to date.")
@@ -569,8 +578,66 @@ class MainActivity : AppCompatActivity() {
         }.start()
     }
 
+    private fun downloadAndInstallUpdate(apkUrl: String, button: Button, statusView: TextView) {
+        button.isEnabled = false
+        button.text = "DOWNLOADING..."
+        statusView.append("\\nDownloading update inside Ultimate Player Admin...")
+        Thread {
+            var connection: HttpURLConnection? = null
+            try {
+                val updatesDir = java.io.File(cacheDir, "updates").apply { mkdirs() }
+                val apkFile = java.io.File(updatesDir, "Universal-Player-update.apk")
+                connection = (URL(apkUrl).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = true
+                    connectTimeout = 20000
+                    readTimeout = 60000
+                    useCaches = false
+                    setRequestProperty("User-Agent", "UniversalPlayer-Updater")
+                }
+                val response = connection.responseCode
+                if (response !in 200..299) throw java.io.IOException("APK download HTTP $response")
+                val length = connection.contentLengthLong
+                if (length > 0L && length > 250L * 1024L * 1024L) throw java.io.IOException("APK file is unexpectedly large.")
+                connection.inputStream.use { input ->
+                    java.io.FileOutputStream(apkFile).use { output -> input.copyTo(output) }
+                }
+                if (!apkFile.isFile || apkFile.length() < 1024L) throw java.io.IOException("Downloaded APK is incomplete.")
+                runOnUiThread {
+                    try {
+                        val apkUri = androidx.core.content.FileProvider.getUriForFile(
+                            this, "$packageName.fileprovider", apkFile
+                        )
+                        val installIntent = android.content.Intent(android.content.Intent.ACTION_VIEW).apply {
+                            setDataAndType(apkUri, "application/vnd.android.package-archive")
+                            addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                        }
+                        button.isEnabled = true
+                        button.text = "INSTALL UPDATE"
+                        statusView.append("\\nDownload complete. Opening Android installer...")
+                        startActivity(installIntent)
+                    } catch (e: Exception) {
+                        button.isEnabled = true
+                        button.text = "RETRY DOWNLOAD"
+                        statusView.append("\\nCould not start installer: ${e.message.orEmpty()}")
+                    }
+                }
+            } catch (e: Exception) {
+                val detail = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                runOnUiThread {
+                    button.isEnabled = true
+                    button.text = "RETRY DOWNLOAD"
+                    statusView.append("\\nUpdate download failed: $detail")
+                    Toast.makeText(this, "Update download failed: $detail", Toast.LENGTH_LONG).show()
+                }
+            } finally {
+                connection?.disconnect()
+            }
+        }.start()
+    }
+
     private fun openLatestDownloadPage() {
-        val downloadUrl = "https://github.com/BDM012395/Universal-Player-Updates/releases/latest/download/Universal-Player.apk"
+        val downloadUrl = "https://github.com/BDM012395/Ultimate-Player/releases/latest/download/Universal-Player-v0.7.1.apk"
         try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(downloadUrl))) }
         catch (_: android.content.ActivityNotFoundException) {
             AlertDialog.Builder(this).setTitle("Browser not available").setMessage("Please open this link in your browser:\n$downloadUrl").setPositiveButton("OK", null).show()
@@ -591,7 +658,7 @@ class MainActivity : AppCompatActivity() {
             isClickable = true
         }
         splash.addView(ImageView(this).apply { setImageResource(R.drawable.nova_logo); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dpSplash(148), dpSplash(148)))
-        splash.addView(TextView(this).apply { text = "ALL IN ONE PLAYER"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
+        splash.addView(TextView(this).apply { text = "ULTIMATE PLAYER ADMIN"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
         val made = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
         made.addView(TextView(this).apply { text = "MADE WITH "; textSize = 13f; setTextColor(0xFFE7EDF9.toInt()) })
         made.addView(TextView(this).apply { text = "♥"; textSize = 19f; setTextColor(0xFFFF304F.toInt()) })
@@ -826,6 +893,16 @@ class MainActivity : AppCompatActivity() {
                     if (catalogVersion != null) refreshPrefs.edit().putInt("sports_catalog_version", catalogVersion).apply()
                     status.text = if (refreshed.isEmpty()) "Live Sports online list is empty."
                         else "Live Sports updated: ${refreshed.size} match(es) available."
+                    // Also surface protected live entries from the private Worker catalog
+                    // in Live Sports. DRM packages never need to be placed in public sports.json.
+                    refreshRemoteMediaCatalog {
+                        val catalogSports = remoteMediaEntries.filter { it.category == "Live TV & Sports" }
+                        libraryEntries.removeAll { it.category == "Live Sports" && it.logo == "__remote_media_sports__" }
+                        libraryEntries.addAll(0, catalogSports.map {
+                            LibraryEntry(it.title, it.playbackValue, "Live Sports", false, "__remote_media_sports__", "Online")
+                        })
+                        saveLocalLibrary()
+                    }
                 }
             } catch (e: Exception) {
                 // Keep the last successful online sports list available if refresh fails.
@@ -862,7 +939,7 @@ class MainActivity : AppCompatActivity() {
             setSingleLine(true)
         }
         val linkInput = EditText(this).apply {
-            hint = "Stream URL या All in One Player Playback Package paste करें"
+            hint = "Stream URL या Ultimate Player Admin Playback Package paste करें"
             inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
             minLines = 2
             maxLines = 5
@@ -1544,19 +1621,38 @@ class MainActivity : AppCompatActivity() {
         val genre: String = "",
         val director: String = "",
         val cast: String = "",
-        val language: String = ""
+        val language: String = "",
+        val playbackValue: String = streamUrl,
+        val isPlaylist: Boolean = false,
+        val playbackConfigId: String = ""
     )
 
     private val remoteMediaEntries = mutableListOf<RemoteMediaEntry>()
     private val mediaCatalogPrefs by lazy { getSharedPreferences("universal_media_catalog", MODE_PRIVATE) }
-    private val mediaCatalogApiUrl = "https://universal-player-media-catalog.veersingh-dhaked93.workers.dev/v1/media-catalog"
+    private val mediaCatalogApiUrl = "https://raw.githubusercontent.com/BDM012395/Universal-Player-Updates/main/media-catalog/catalog.json"
+    private val privatePlaybackApiBase = "https://universal-player-catalog-admin.veersingh-dhaked93.workers.dev"
+
+    private fun mediaPlaybackValue(item: JSONObject, streamUrl: String): String {
+        val explicitPackage = item.optString("playbackPackage").trim()
+            .ifBlank { item.optString("package").trim() }
+        if (explicitPackage.startsWith("NOVA_PLAYBACK_V1:")) return explicitPackage
+        val hasPlaybackOptions = item.has("headers") || item.has("drm") || item.has("clearKey") || item.has("mimeType")
+        if (!hasPlaybackOptions) return streamUrl
+        val payload = JSONObject().put("url", streamUrl)
+        listOf("headers", "drm", "clearKey", "mimeType").forEach { key ->
+            if (item.has(key) && !item.isNull(key)) payload.put(key, item.get(key))
+        }
+        return "NOVA_PLAYBACK_V1:" + payload.toString()
+    }
 
     private fun refreshRemoteMediaCatalog(onComplete: (() -> Unit)? = null) {
         Thread {
             try {
-                val connection = java.net.URL(mediaCatalogApiUrl).openConnection()
+                val catalogUrl = mediaCatalogApiUrl + "?refresh=" + System.currentTimeMillis()
+                val connection = java.net.URL(catalogUrl).openConnection()
                 connection.useCaches = false
-                connection.setRequestProperty("Cache-Control", "no-cache")
+                connection.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
+                connection.setRequestProperty("Pragma", "no-cache")
                 connection.connectTimeout = 12000
                 connection.readTimeout = 18000
                 val root = JSONObject(connection.getInputStream().bufferedReader().use { it.readText() })
@@ -1583,20 +1679,26 @@ class MainActivity : AppCompatActivity() {
                 val loaded = mutableListOf<RemoteMediaEntry>()
                 for (i in 0 until categories.length()) {
                     val categoryObject = categories.optJSONObject(i) ?: continue
+                    if (!categoryObject.optBoolean("enabled", true)) continue
                     val categoryId = categoryObject.optString("id").trim().lowercase()
                     val category = when (categoryId) {
                         "movies" -> "Movies"
-                        "videos" -> "Videos"
+                        "videos" -> "Live TV & Sports"
                         "series" -> "Series"
                         else -> continue
                     }
                     val items = categoryObject.optJSONArray("items") ?: JSONArray()
                     for (j in 0 until items.length()) {
                         val item = items.optJSONObject(j) ?: continue
+                        if (!item.optBoolean("enabled", true)) continue
                         val title = item.optString("title").trim()
                         val streamUrl = item.optString("streamUrl").trim()
+                            .ifBlank { item.optString("url").trim() }
+                            .ifBlank { item.optString("uri").trim() }
+                        val playbackConfigId = item.optString("playbackConfigId").trim()
                         val parsed = Uri.parse(streamUrl)
-                        if (title.isBlank() || parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) continue
+                        val hasPrivateConfig = playbackConfigId.isNotBlank()
+                        if (title.isBlank() || (!hasPrivateConfig && (parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()))) continue
                         loaded.add(RemoteMediaEntry(
                             item.optString("id", categoryId + "-" + j),
                             title, category, streamUrl,
@@ -1610,7 +1712,10 @@ class MainActivity : AppCompatActivity() {
                             item.optString("genre").trim(),
                             item.optString("director").trim(),
                             item.optString("cast").trim(),
-                            item.optString("language").trim()
+                            item.optString("language").trim(),
+                            mediaPlaybackValue(item, streamUrl),
+                            item.optBoolean("playlist", false),
+                            playbackConfigId
                         ))
                     }
                 }
@@ -1647,24 +1752,30 @@ class MainActivity : AppCompatActivity() {
             remoteMediaEntries.clear()
             for (i in 0 until categories.length()) {
                 val group = categories.optJSONObject(i) ?: continue
+                if (!group.optBoolean("enabled", true)) continue
                 val id = group.optString("id").lowercase()
                 val category = when (id) {
                     "movies" -> "Movies"
-                    "videos" -> "Videos"
+                    "videos" -> "Live TV & Sports"
                     "series" -> "Series"
                     else -> continue
                 }
                 val items = group.optJSONArray("items") ?: JSONArray()
                 for (j in 0 until items.length()) {
                     val item = items.optJSONObject(j) ?: continue
+                    if (!item.optBoolean("enabled", true)) continue
                     val stream = item.optString("streamUrl").trim()
+                        .ifBlank { item.optString("url").trim() }
+                        .ifBlank { item.optString("uri").trim() }
+                    val playbackConfigId = item.optString("playbackConfigId").trim()
                     val parsed = Uri.parse(stream)
-                    if (item.optString("title").isBlank() || parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()) continue
+                    if (item.optString("title").isBlank() || (playbackConfigId.isBlank() && (parsed.scheme !in listOf("http", "https") || parsed.host.isNullOrBlank()))) continue
                     remoteMediaEntries.add(RemoteMediaEntry(
                         item.optString("id", id + "-" + j), item.optString("title"), category, stream,
                         item.optString("posterUrl").ifBlank { item.optString("imageUrl") }.ifBlank { item.optString("thumbnailUrl") }, item.optString("year"), item.optString("rating"), item.optString("description"),
                         item.optString("season"), item.optString("episode"), item.optString("episodeTitle"),
-                        item.optString("genre"), item.optString("director"), item.optString("cast"), item.optString("language")
+                        item.optString("genre"), item.optString("director"), item.optString("cast"), item.optString("language"),
+                        mediaPlaybackValue(item, stream), item.optBoolean("playlist", false), playbackConfigId
                     ))
                 }
             }
@@ -1673,64 +1784,109 @@ class MainActivity : AppCompatActivity() {
 
     private fun showMediaCategories() {
         loadCachedMediaCatalog()
-        // Show cached categories immediately; refresh continues in the background.
-        refreshRemoteMediaCatalog()
         val panel = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(18), dp(18), dp(18), dp(12))
-                setBackgroundColor(0xFF101722.toInt())
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(12))
+            setBackgroundColor(0xFF101722.toInt())
+        }
+        panel.addView(TextView(this).apply {
+            text = "MOVIES & ENTERTAINMENT"
+            textSize = 19f
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(4), dp(4), dp(4), dp(14))
+        })
+        val dialog = Dialog(this)
+        val countLabels = linkedMapOf<String, TextView>()
+        fun categoryCard(label: String, subtitle: String, category: String, symbol: String) {
+            val count = remoteMediaEntries.count { it.category == category }
+            val card = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(16), dp(17), dp(14), dp(17))
+                setBackgroundColor(0xFF202B3A.toInt())
+                isClickable = true
+                isFocusable = true
             }
-            panel.addView(TextView(this).apply {
-                text = "MOVIES & ENTERTAINMENT"
-                textSize = 19f
-                setTextColor(0xFFFFFFFF.toInt())
+            card.addView(TextView(this).apply {
+                text = symbol; textSize = 27f; setTextColor(0xFF21D18B.toInt())
+                gravity = android.view.Gravity.CENTER; width = dp(48)
+            })
+            val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            textColumn.addView(TextView(this).apply {
+                text = label; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
                 setTypeface(null, android.graphics.Typeface.BOLD)
-                setPadding(dp(4), dp(4), dp(4), dp(14))
             })
-            val dialog = Dialog(this)
-            fun categoryCard(label: String, subtitle: String, category: String, symbol: String) {
-                val count = remoteMediaEntries.count { it.category == category }
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.HORIZONTAL
-                    gravity = android.view.Gravity.CENTER_VERTICAL
-                    setPadding(dp(16), dp(17), dp(14), dp(17))
-                    setBackgroundColor(0xFF202B3A.toInt())
-                    isClickable = true
-                    isFocusable = true
-                }
-                card.addView(TextView(this).apply {
-                    text = symbol; textSize = 27f; setTextColor(0xFF21D18B.toInt())
-                    gravity = android.view.Gravity.CENTER; width = dp(48)
-                })
-                val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-                textColumn.addView(TextView(this).apply {
-                    text = label; textSize = 16f; setTextColor(0xFFFFFFFF.toInt())
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                })
-                textColumn.addView(TextView(this).apply {
-                    text = subtitle + "  •  " + count + " items"; textSize = 11f; setTextColor(0xFF9EADBF.toInt())
-                    setPadding(0, dp(3), 0, 0)
-                })
-                card.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
-                card.addView(TextView(this).apply { text = "›"; textSize = 28f; setTextColor(0xFF9EADBF.toInt()) })
-                card.setOnClickListener { dialog.dismiss(); showRemoteMediaGrid(category) }
-                panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+            val countLabel = TextView(this).apply {
+                text = "$subtitle  •  $count items"; textSize = 11f; setTextColor(0xFF9EADBF.toInt())
+                setPadding(0, dp(3), 0, 0)
             }
-            categoryCard("Movies", "Films and cinema", "Movies", "▶")
-            categoryCard("Videos", "Video collection", "Videos", "▣")
-            categoryCard("Series", "Seasons and episodes", "Series", "▤")
-            panel.addView(TextView(this).apply {
-                text = "Online catalog refreshes automatically when this section opens. New entries can be published without an APK update."
-                textSize = 11f; setTextColor(0xFF9EADBF.toInt()); setPadding(dp(4), dp(6), dp(4), dp(8))
-            })
-            dialog.setContentView(panel)
-            dialog.show()
-            dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+            countLabels[category] = countLabel
+            textColumn.addView(countLabel)
+            card.addView(textColumn, LinearLayout.LayoutParams(0, -2, 1f))
+            card.addView(TextView(this).apply { text = "›"; textSize = 28f; setTextColor(0xFF9EADBF.toInt()) })
+            card.setOnClickListener {
+                // A category may be tapped before the background refresh finishes.
+                // Fetch once more and open the grid only after fresh entries are loaded.
+                card.isEnabled = false
+                refreshRemoteMediaCatalog {
+                    dialog.dismiss()
+                    showRemoteMediaGrid(category)
+                }
+            }
+            panel.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
+        }
+        categoryCard("Movies", "Films and cinema", "Movies", "▶")
+        categoryCard("Series", "Seasons and episodes", "Series", "▤")
+        val refreshLabel = TextView(this).apply {
+            text = "Refreshing online catalog…"
+            textSize = 11f; setTextColor(0xFF9EADBF.toInt()); setPadding(dp(4), dp(6), dp(4), dp(8))
+        }
+        panel.addView(refreshLabel)
+        dialog.setContentView(panel)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(), -2)
+
+        // Refresh after rendering cached data, then update the visible counts.
+        // Previously the network refresh completed silently after the dialog had
+        // already captured stale counts, making newly published items appear absent.
+        refreshRemoteMediaCatalog {
+            if (isFinishing || isDestroyed) return@refreshRemoteMediaCatalog
+            countLabels.forEach { (category, labelView) ->
+                val count = remoteMediaEntries.count { it.category == category }
+                val subtitle = when (category) {
+                    "Movies" -> "Films and cinema"
+                    "Live TV & Sports" -> "Live channels and sports"
+                    else -> "Seasons and episodes"
+                }
+                labelView.text = "$subtitle  •  $count items"
+            }
+            refreshLabel.text = "Online catalog refreshed."
+        }
     }
 
     private fun showRemoteMediaGrid(category: String) {
-        val entries = remoteMediaEntries.filter { it.category == category }
+        val catalogEntries = remoteMediaEntries.filter { it.category == category }
+        // Merge the legacy online Live Sports playlist into the single Live TV & Sports destination.
+        // Catalog-backed sports are already present above, so exclude their mirror library rows.
+        val legacySportsEntries = if (category == "Live TV & Sports") {
+            libraryEntries.filter { it.category == "Live Sports" && it.logo != "__remote_media_sports__" }
+                .mapIndexed { index, item ->
+                    RemoteMediaEntry(
+                        id = "legacy-sports-$index",
+                        title = item.title,
+                        category = "Live TV & Sports",
+                        streamUrl = item.uri,
+                        language = item.language,
+                        playbackValue = item.uri,
+                        isPlaylist = item.isPlaylist
+                    )
+                }
+        } else emptyList()
+        val entries = (catalogEntries + legacySportsEntries).distinctBy {
+            (it.title.trim().lowercase() + "|" + it.playbackValue.trim())
+        }
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -1938,7 +2094,9 @@ class MainActivity : AppCompatActivity() {
                 detailDialog.dismiss()
                 stopPreviousPlaybackForIncomingLink()
                 setPlayerOnlyVisible(true)
-                playSavedStream(entry.streamUrl, entry.title)
+                if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
+                else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
+                else playSavedStream(entry.playbackValue, entry.title)
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         buttons.addView(Button(this).apply {
@@ -2515,10 +2673,52 @@ class MainActivity : AppCompatActivity() {
         return ParsedStreamInput(manifestUrl, headers, clearKeyText)
     }
 
+    private fun fetchAndPlayPrivatePackage(configId: String, title: String) {
+        status.text = "सुरक्षित Playback Package लोड हो रहा है…"
+        Thread {
+            try {
+                require(configId.matches(Regex("[A-Za-z0-9_-]{1,120}"))) { "Invalid playback configuration ID." }
+                val connection = (URL("$privatePlaybackApiBase/v1/viewer/playback/$configId").openConnection() as HttpURLConnection).apply {
+                    requestMethod = "GET"
+                    instanceFollowRedirects = false
+                    connectTimeout = 15000
+                    readTimeout = 25000
+                    setRequestProperty("Accept", "application/json")
+                    setRequestProperty("Cache-Control", "no-store")
+                }
+                val code = connection.responseCode
+                val body = (if (code in 200..299) connection.inputStream else connection.errorStream)?.bufferedReader(Charsets.UTF_8)?.use { it.readText() }.orEmpty()
+                connection.disconnect()
+                if (code !in 200..299) {
+                    val error = runCatching { JSONObject(body).optString("error") }.getOrDefault("")
+                    throw java.io.IOException(error.ifBlank { "Playback API HTTP $code" })
+                }
+                val root = JSONObject(body)
+                val playback = root.optJSONObject("playback") ?: throw IllegalStateException("Playback package missing.")
+                val value = "NOVA_PLAYBACK_V1:" + playback.toString()
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        try { playSavedStream(value, title) }
+                        catch (e: Exception) { status.text = "Playback package error: ${e.message}" }
+                    }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        status.text = "Private playback error: ${e.message}"
+                        Toast.makeText(this, "Playback configuration लोड नहीं हुई: ${e.message}", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+        }.start()
+    }
+
     private fun playSavedStream(savedValue: String, displayTitle: String? = null) {
         val parsed = parseStreamInput(savedValue)
+        // Catalog playback should use its own DRM license URL first, then the
+        // manifest URL, and finally the Admin player's saved authorized license URL.
         play(Uri.parse(parsed.manifestUrl), parsed.mimeType, parsed.headers, parsed.clearKey, displayTitle,
-            incomingDrmInfo = parsed.drmInfo)
+            incomingDrmInfo = parsed.drmInfo, allowSavedLicenseFallback = true)
     }
 
     private fun playEnteredUrl() {
@@ -2677,7 +2877,7 @@ class MainActivity : AppCompatActivity() {
         val isEncrypted: Boolean
     )
 
-    /** DRM metadata explicitly supplied by an authorized external sender such as CloudStream. */
+    /** DRM metadata explicitly supplied by an authorized external media sender. */
     private data class IncomingDrmInfo(
         val uuid: UUID,
         val licenseUrl: String?,
@@ -2773,7 +2973,8 @@ class MainActivity : AppCompatActivity() {
         manifestDrmInfo: MpdDrmInfo? = null,
         mpdInspectionComplete: Boolean = false,
         incomingDrmInfo: IncomingDrmInfo? = null,
-        playbackGeneration: Int? = null
+        playbackGeneration: Int? = null,
+        allowSavedLicenseFallback: Boolean = false
     ) {
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
@@ -2791,7 +2992,7 @@ class MainActivity : AppCompatActivity() {
                 val drmInfo = inspectMpdDrm(uri.toString(), requestHeaders)
                 runOnUiThread {
                     if (activeGeneration != playbackRequestGeneration || isFinishing || isDestroyed) return@runOnUiThread
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback)
                 }
             }.start()
             return
@@ -2799,10 +3000,12 @@ class MainActivity : AppCompatActivity() {
         val inlineClearKey = clearKeyValue?.let { parseClearKey(it) }
         val selectedDrmUuid = incomingDrmInfo?.uuid ?: drmUuid ?: manifestDrmInfo?.uuid
         // Do not reuse a manually configured license server for a different external
-        // sender. For CloudStream handoff, use only its supplied URL or the URL
+        // sender handoff, use only its supplied URL or the URL
         // explicitly advertised by this manifest; manual settings remain for local playback.
         val selectedLicenseUrl = if (incomingDrmInfo != null) {
-            incomingDrmInfo.licenseUrl ?: manifestDrmInfo?.licenseUrl
+            incomingDrmInfo.licenseUrl
+                ?: manifestDrmInfo?.licenseUrl
+                ?: if (allowSavedLicenseFallback) licenseUrl else null
         } else {
             licenseUrl ?: manifestDrmInfo?.licenseUrl
         }
@@ -2890,19 +3093,20 @@ class MainActivity : AppCompatActivity() {
                             .setUuidAndExoMediaDrmProvider(C.CLEARKEY_UUID, FrameworkMediaDrm.DEFAULT_PROVIDER)
                             .build(LocalMediaDrmCallback(clearKeyResponse.toByteArray(Charsets.UTF_8)))
                         mediaSourceFactory.setDrmSessionManagerProvider { manager }
-                        status.text = "CloudStream ClearKey metadata received. Preparing stream…"
+                        status.text = "ClearKey DRM metadata received. Preparing stream…"
                     } else {
-                        status.text = "CloudStream ClearKey metadata is invalid."
+                        status.text = "ClearKey DRM metadata is invalid."
                     }
                 }
-                incomingDrm.uuid != C.CLEARKEY_UUID -> {
+                incomingDrm.uuid != C.CLEARKEY_UUID || !selectedLicenseUrl.isNullOrBlank() -> {
+                    // ClearKey may be supplied either as local JWK key material or by an
+                    // authorized provider license endpoint. Do not silently skip the
+                    // license callback merely because the DRM scheme is ClearKey.
                     val licenseHeadersWithDefaults = defaultHeaders.toMutableMap().apply {
                         putAll(licenseHeaders)
                     }
                     val licenseFactory = DefaultHttpDataSource.Factory()
                         .setDefaultRequestProperties(licenseHeadersWithDefaults)
-                    // HttpMediaDrmCallback requires an HttpDataSource.Factory. Passing a
-                    // DefaultDataSource.Factory here is a type mismatch and prevents compilation.
                     val callback = HttpMediaDrmCallback(selectedLicenseUrl, licenseFactory)
                     val manager = DefaultDrmSessionManager.Builder()
                         .setPlayClearSamplesWithoutKeys(true)
@@ -2911,14 +3115,10 @@ class MainActivity : AppCompatActivity() {
                         .setUuidAndExoMediaDrmProvider(incomingDrm.uuid, FrameworkMediaDrm.DEFAULT_PROVIDER)
                         .build(callback)
                     mediaSourceFactory.setDrmSessionManagerProvider { manager }
-                    status.text = if (selectedLicenseUrl.isNullOrBlank()) {
-                        "CloudStream DRM metadata received. Preparing license session from DASH metadata…"
-                    } else {
-                        "CloudStream DRM metadata received. Preparing authorized license session…"
-                    }
+                    status.text = "DRM metadata received. Preparing authorized license session…"
                 }
                 else -> {
-                    status.text = "CloudStream DRM metadata received, but ClearKey key material is missing."
+                    status.text = "DRM metadata received, but ClearKey key material is missing."
                     android.util.Log.e("UniversalPlayerDRM", "Missing ClearKey key material for incoming DRM")
                 }
             }
@@ -3014,6 +3214,23 @@ class MainActivity : AppCompatActivity() {
             exo.addListener(object : Player.Listener {
                 override fun onTracksChanged(tracks: Tracks) {
                     refreshTrackAvailability()
+                    val videoGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+                    val selectedVideo = videoGroups.firstOrNull { it.isSelected }
+                    val videoFormat = selectedVideo?.let { group ->
+                        (0 until group.length).firstNotNullOfOrNull { index ->
+                            if (group.isTrackSelected(index)) group.getTrackFormat(index) else null
+                        }
+                    }
+                    status.text = when {
+                        videoGroups.isEmpty() -> "Tracks loaded: no video track detected. Audio/manifest may load, but no picture stream was found."
+                        videoFormat != null -> "Video track detected: ${videoFormat.width}×${videoFormat.height} • ${videoFormat.sampleMimeType ?: videoFormat.codecs ?: "codec unknown"} • selected"
+                        else -> "Video track detected but not selected/decodable yet. Checking renderer…"
+                    }
+                    android.util.Log.i("UniversalPlayerVideo", "videoGroups=${videoGroups.size}, selected=${selectedVideo != null}, format=${videoFormat?.sampleMimeType}, size=${videoFormat?.width}x${videoFormat?.height}")
+                }
+                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                    status.text = "Video output: ${videoSize.width}×${videoSize.height} • stream decoded"
+                    android.util.Log.i("UniversalPlayerVideo", "videoSize=${videoSize.width}x${videoSize.height}, pixelRatio=${videoSize.pixelWidthHeightRatio}")
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                     refreshNowPlayingTitle(mediaMetadata.title)
@@ -3026,10 +3243,15 @@ class MainActivity : AppCompatActivity() {
                     refreshPlayPauseIcon()
                     updatePictureInPictureParams()
                     status.text = when (state) {
-                        Player.STATE_BUFFERING -> "Buffering…"
-                        Player.STATE_READY -> "Stream ready — Tap ⛶ for fullscreen"
+                        Player.STATE_BUFFERING -> "Buffering media… waiting for video/audio data."
+                        Player.STATE_READY -> {
+                            val hasVideo = exo.currentTracks.groups.any { it.type == C.TRACK_TYPE_VIDEO && it.length > 0 }
+                            if (hasVideo) "Player ready • video track present; waiting for first rendered frame."
+                            else "Player ready, but no video track is available in this stream."
+                        }
                         Player.STATE_ENDED -> "Playback ended."
-                        else -> status.text
+                        Player.STATE_IDLE -> "Player idle."
+                        else -> status.text.ifBlank { "Player state changed." }
                     }
                 }
                 override fun onPlayerError(error: PlaybackException) {
@@ -3079,7 +3301,7 @@ class MainActivity : AppCompatActivity() {
             .put("clearKey", currentPlaybackClearKey)
         val clipboardText = "NOVA_PLAYBACK_V1:" + payload.toString()
         val clipboard = getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("All in One Player playback package", clipboardText))
+        clipboard.setPrimaryClip(ClipData.newPlainText("Ultimate Player Admin playback package", clipboardText))
         val details = buildList {
             add("Video URL")
             if (currentPlaybackHeaders.isNotEmpty()) add("request headers")
@@ -3171,7 +3393,9 @@ class MainActivity : AppCompatActivity() {
         isExternalPlayerOnly = visible
         for (index in 0 until rootContent.childCount) {
             val child = rootContent.getChildAt(index)
-            child.visibility = if (visible || child.id == R.id.player_container) View.VISIBLE else View.GONE
+            // Keep playback diagnostics visible in player-only mode. Hiding this view
+            // made catalog playback appear to have a permanently blank Status field.
+            child.visibility = if (visible || child.id == R.id.player_container || child.id == R.id.status_text) View.VISIBLE else View.GONE
         }
         if (!visible) {
             rootScroll.visibility = View.VISIBLE
