@@ -46,6 +46,8 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.ui.PlayerView
+import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.LiveStreamLoadResponse
 import com.lagradost.cloudstream3.MovieLoadResponse
 import com.lagradost.cloudstream3.TvSeriesLoadResponse
 import com.lagradost.cloudstream3.utils.DrmExtractorLink
@@ -1104,6 +1106,12 @@ class MainActivity : AppCompatActivity() {
                     .setNegativeButton("CLOSE", null)
                     .setPositiveButton("PLAY") { _, _ -> playProviderEpisode(hit.providerName, response.name, response.dataUrl) }
                     .show()
+                is LiveStreamLoadResponse -> AlertDialog.Builder(this@MainActivity)
+                    .setTitle(response.name)
+                    .setMessage(description)
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("PLAY") { _, _ -> playProviderEpisode(hit.providerName, response.name, response.dataUrl) }
+                    .show()
                 is TvSeriesLoadResponse -> {
                     val episodes = response.episodes
                     if (episodes.isEmpty()) {
@@ -1118,6 +1126,26 @@ class MainActivity : AppCompatActivity() {
                                 "${episode.season?.let { "S${it} " } ?: ""}${episode.episode?.let { "E${it} " } ?: ""}${episode.name ?: "Episode ${index + 1}"}"
                             }.toTypedArray()) { _, index ->
                                 val episode = episodes[index]
+                                playProviderEpisode(hit.providerName, episode.name ?: response.name, episode.data)
+                            }.show()
+                    }
+                }
+                is AnimeLoadResponse -> {
+                    val episodes = response.episodes.entries.flatMap { (dub, items) ->
+                        items.map { dub to it }
+                    }
+                    if (episodes.isEmpty()) {
+                        AlertDialog.Builder(this@MainActivity).setTitle(response.name)
+                            .setMessage(description + "\n\nNo episodes were returned by this provider.")
+                            .setPositiveButton("CLOSE", null).show()
+                    } else {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(response.name)
+                            .setMessage(description)
+                            .setItems(episodes.mapIndexed { index, pair ->
+                                "${pair.first.name}  •  ${pair.second.name ?: "Episode ${index + 1}"}"
+                            }.toTypedArray()) { _, index ->
+                                val episode = episodes[index].second
                                 playProviderEpisode(hit.providerName, episode.name ?: response.name, episode.data)
                             }.show()
                     }
