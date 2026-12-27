@@ -128,9 +128,9 @@ class MainActivity : AppCompatActivity() {
         // Test ads only while validating the integration; disable before production release.
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(BuildConfig.DEBUG)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
-        // Preload video-only inventory for the automatic pre-roll before video playback.
+        // Preload an automatic Start.io ad for the pre-roll before video playback; SDK 5.5.2 exposes the listener overload.
         loadStartIoPreRoll()
-        // Preload an interstitial instance; SDK 6.x uses instance-based ads.
+        // Preload an interstitial instance for section-entry placements.
         startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
             ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
                 override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
@@ -650,7 +650,7 @@ class MainActivity : AppCompatActivity() {
         if (isFinishing || isDestroyed || startIoPreRollReady || startIoPreRollLoading) return
         startIoPreRollLoading = true
         startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-            nextAd.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+            nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
                 override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
                     startIoPreRollLoading = false
                     startIoPreRollReady = true
