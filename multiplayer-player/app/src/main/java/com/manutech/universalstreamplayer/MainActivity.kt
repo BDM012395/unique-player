@@ -975,14 +975,36 @@ class MainActivity : AppCompatActivity() {
                 })
                 return@launch
             }
+            val providerHeaders = linkedMapOf<String, TextView>()
+            val tabsScroll = HorizontalScrollView(this@MainActivity).apply {
+                isHorizontalScrollBarEnabled = false
+            }
+            val tabs = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(4), 0, dp(6))
+            }
+            sections.map { it.providerName }.distinct().forEach { providerName ->
+                tabs.addView(Button(this@MainActivity).apply {
+                    text = providerName
+                    isAllCaps = false
+                    setOnClickListener {
+                        val target = providerHeaders[providerName] ?: return@setOnClickListener
+                        rootScroll.smoothScrollTo(0, sectionContainer.top + target.top)
+                    }
+                })
+            }
+            tabsScroll.addView(tabs)
+            sectionContainer.addView(tabsScroll)
             sections.forEach { section ->
-                sectionContainer.addView(TextView(this@MainActivity).apply {
+                val header = TextView(this@MainActivity).apply {
                     text = "${section.providerName}  •  ${section.sectionName}"
                     textSize = 15f
                     setTextColor(0xFFFFFFFF.toInt())
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     setPadding(0, dp(12), 0, dp(6))
-                })
+                }
+                if (section.providerName !in providerHeaders) providerHeaders[section.providerName] = header
+                sectionContainer.addView(header)
                 section.items.take(12).forEach { item ->
                     sectionContainer.addView(Button(this@MainActivity).apply {
                         text = item.name
