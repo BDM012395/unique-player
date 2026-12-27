@@ -129,12 +129,7 @@ class MainActivity : AppCompatActivity() {
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(BuildConfig.DEBUG)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
         // Preload video-only inventory for the automatic pre-roll before video playback.
-        startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
-            ad.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoPreRollReady = true }
-                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoPreRollReady = false }
-            })
-        }
+        loadStartIoPreRoll()
         // Preload an interstitial instance; SDK 6.x uses instance-based ads.
         startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
             ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
@@ -760,11 +755,31 @@ class MainActivity : AppCompatActivity() {
     @Volatile private var startIoInterstitialReady = false
     private var startIoPreRoll: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoPreRollReady = false
+    @Volatile private var startIoPreRollLoading = false
+
+    private fun loadStartIoPreRoll() {
+        if (isFinishing || isDestroyed || startIoPreRollReady || startIoPreRollLoading) return
+        startIoPreRollLoading = true
+        startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
+            nextAd.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
+                    startIoPreRollLoading = false
+                    startIoPreRollReady = true
+                }
+                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
+                    startIoPreRollLoading = false
+                    startIoPreRollReady = false
+                }
+            })
+        }
+    }
 
     private fun showStartIoPreRoll(onContinue: () -> Unit) {
         val ad = startIoPreRoll
         if (isFinishing || isDestroyed || isInPictureInPictureMode || ad == null || !startIoPreRollReady) {
             // Never block playback when the network has no video-ad inventory.
+            // Retry loading for the next playback attempt if the previous request failed.
+            loadStartIoPreRoll()
             onContinue()
             return
         }
@@ -775,12 +790,7 @@ class MainActivity : AppCompatActivity() {
             continued = true
             if (!isFinishing && !isDestroyed) onContinue()
             // Load the next video-only ad for the next video start.
-            startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-                nextAd.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoPreRollReady = true }
-                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoPreRollReady = false }
-                })
-            }
+            loadStartIoPreRoll()
         }
         ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
             override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { continuePlayback() } }
