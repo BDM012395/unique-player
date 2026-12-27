@@ -128,6 +128,13 @@ class MainActivity : AppCompatActivity() {
         // Test ads only while validating the integration; disable before production release.
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(true)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
+        // Preload video-only inventory for the automatic pre-roll before video playback.
+        startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
+            ad.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoPreRollReady = true }
+                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoPreRollReady = false }
+            })
+        }
         // Preload an interstitial instance; SDK 6.x uses instance-based ads.
         startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { ad ->
             ad.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
@@ -751,6 +758,37 @@ class MainActivity : AppCompatActivity() {
     private var lastStartIoInterstitialAt = 0L
     private var startIoInterstitial: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoInterstitialReady = false
+    private var startIoPreRoll: com.startapp.sdk.adsbase.StartAppAd? = null
+    @Volatile private var startIoPreRollReady = false
+
+    private fun showStartIoPreRoll(onContinue: () -> Unit) {
+        val ad = startIoPreRoll
+        if (isFinishing || isDestroyed || isInPictureInPictureMode || ad == null || !startIoPreRollReady) {
+            // Never block playback when the network has no video-ad inventory.
+            onContinue()
+            return
+        }
+        startIoPreRollReady = false
+        var continued = false
+        fun continuePlayback() {
+            if (continued) return
+            continued = true
+            if (!isFinishing && !isDestroyed) onContinue()
+            // Load the next video-only ad for the next video start.
+            startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
+                nextAd.loadAd(com.startapp.sdk.adsbase.AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoPreRollReady = true }
+                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoPreRollReady = false }
+                })
+            }
+        }
+        ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
+            override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { continuePlayback() } }
+            override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {}
+            override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {}
+            override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { continuePlayback() } }
+        })
+    }
 
     private fun showStartIoInterstitial() {
         val now = System.currentTimeMillis()
@@ -3206,7 +3244,8 @@ private fun showAddLinkDialog() {
         mpdInspectionComplete: Boolean = false,
         incomingDrmInfo: IncomingDrmInfo? = null,
         playbackGeneration: Int? = null,
-        allowSavedLicenseFallback: Boolean = false
+        allowSavedLicenseFallback: Boolean = false,
+        skipPreRoll: Boolean = false
     ) {
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
@@ -3224,9 +3263,21 @@ private fun showAddLinkDialog() {
                 val drmInfo = inspectMpdDrm(uri.toString(), requestHeaders)
                 runOnUiThread {
                     if (activeGeneration != playbackRequestGeneration || isFinishing || isDestroyed) return@runOnUiThread
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, skipPreRoll)
                 }
             }.start()
+            return
+        }
+        val videoPath = path.substringBefore("?")
+        val isVideoMedia = mimeOverride?.startsWith("video/", true) == true ||
+            mimeOverride?.contains("mpegurl", true) == true || mimeOverride?.contains("dash+xml", true) == true ||
+            listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".ts", ".mov", ".avi").any { videoPath.endsWith(it) }
+        if (isVideoMedia && !skipPreRoll) {
+            showStartIoPreRoll {
+                if (activeGeneration == playbackRequestGeneration && !isFinishing && !isDestroyed) {
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, manifestDrmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, true)
+                }
+            }
             return
         }
         val inlineClearKey = clearKeyValue?.let { parseClearKey(it) }
