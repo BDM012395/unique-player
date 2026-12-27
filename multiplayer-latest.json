@@ -1,7 +1,7 @@
 {
-  "version": "1.0.5",
-  "versionCode": 6,
+  "version": "1.0.6",
+  "versionCode": 7,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.5/app-release.apk",
-  "releaseNotes": "Fixes the in-app update handoff: the official APK download opens in Google Chrome for the standard Android download and install flow."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.6/app-release.apk",
+  "releaseNotes": "Adds a startup interstitial ad attempt and a movie-only interstitial after every 30 minutes of actual playback. Existing pre-roll ads remain. Live TV and Live Sports do not receive the movie mid-roll."
 }
