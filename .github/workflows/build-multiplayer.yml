@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.0.7 diagnostic release: validate synchronized Gradle and latest metadata.
+# v1.0.8: probe HLS master and child variant playlists.
 
 on:
   workflow_dispatch:
@@ -33,11 +33,11 @@ jobs:
           grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
           grep -Fq 'com.manutech.allinoneplayer' multiplayer-latest.json
           # Current release metadata must match the APK being built.
-          grep -Eq 'versionCode = 8' multiplayer-player/app/build.gradle.kts
-          grep -Eq 'versionName = "1.0.7"' multiplayer-player/app/build.gradle.kts
-          grep -Eq '"version": "1.0.7"' multiplayer-latest.json
-          grep -Eq '"versionCode": 8' multiplayer-latest.json
-          grep -Fq 'multiplayer-v1.0.7/app-release.apk' multiplayer-latest.json
+          grep -Eq 'versionCode = 9' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.0.8"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.0.8"' multiplayer-latest.json
+          grep -Eq '"versionCode": 9' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.0.8/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -101,11 +101,11 @@ jobs:
       - name: Publish installable MultiPlayer release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: multiplayer-v1.0.7
-          name: MultiPlayer v1.0.7
+          tag_name: multiplayer-v1.0.8
+          name: MultiPlayer v1.0.8
           target_commitish: multiplayer
           draft: false
           prerelease: false
           overwrite_files: false
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.0.7 signed Android release. Adds local HLS ad-marker diagnostics; no ad replacement is enabled."
+          body: "MultiPlayer v1.0.8 signed Android release. Adds local HLS ad-marker diagnostics; no ad replacement is enabled."
