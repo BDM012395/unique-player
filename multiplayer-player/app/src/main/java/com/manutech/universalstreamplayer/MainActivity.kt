@@ -438,31 +438,56 @@ class MainActivity : AppCompatActivity() {
         )
     }
 
-    // Local-only HLS diagnostics: inspect the current playlist and bounded child playlists.
+    // Playback-linked HLS monitor. It keeps running when the diagnostics dialog is closed.
     private val hlsDiagnosticHandler = android.os.Handler(android.os.Looper.getMainLooper())
     @Volatile private var hlsDiagnosticGeneration = 0
     private var hlsDiagnosticDialog: AlertDialog? = null
     private var hlsDiagnosticOutput: TextView? = null
     private var hlsDiagnosticPolls = 0
+    private var hlsDiagnosticLastResult = "लाइव HLS मॉनिटर playback शुरू होने की प्रतीक्षा में है।"
+    private var hlsAdBreakActive = false
+    private var hlsLastAdSignal = ""
     private val hlsDiagnosticInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val hlsDiagnosticEvents = linkedSetOf<String>()
     private val hlsDiagnosticPoll = object : Runnable {
         override fun run() {
             val generation = hlsDiagnosticGeneration
             val target = currentPlaybackUri
-            if (hlsDiagnosticDialog?.isShowing != true || target == null) return
+            val exo = player
+            val activePlayback = exo != null && exo.playWhenReady &&
+                exo.playbackState != Player.STATE_IDLE && exo.playbackState != Player.STATE_ENDED
+            if (target == null || !activePlayback) {
+                hlsDiagnosticHandler.postDelayed(this, 12000L)
+                return
+            }
             if (hlsDiagnosticInFlight.compareAndSet(false, true)) {
+                val headers = currentPlaybackHeaders.toMap()
                 Thread {
-                    val result = try { inspectHlsAdMarkers(target, currentPlaybackHeaders) }
+                    val result = try { inspectHlsAdMarkers(target, headers) }
                     finally { hlsDiagnosticInFlight.set(false) }
                     runOnUiThread {
-                        if (generation != hlsDiagnosticGeneration || hlsDiagnosticDialog?.isShowing != true) return@runOnUiThread
+                        if (generation != hlsDiagnosticGeneration || isFinishing || isDestroyed) return@runOnUiThread
                         hlsDiagnosticPolls++
-                        hlsDiagnosticEvents.addAll(result.second)
-                        val summary = if (hlsDiagnosticEvents.isEmpty()) result.first else hlsDiagnosticEvents.joinToString("\n")
+                        hlsDiagnosticLastResult = result.first
+                        val markers = result.second
+                        val cueOut = markers.firstOrNull { it.startsWith("CUE-OUT") }
+                        val cueIn = markers.any { it.startsWith("CUE-IN") }
+                        val scteSignal = markers.firstOrNull { it.startsWith("SCTE-35") || it.startsWith("DATERANGE") }
+                        if (cueIn) {
+                            hlsAdBreakActive = false
+                            hlsLastAdSignal = ""
+                        } else if (cueOut != null || scteSignal != null) {
+                            val signal = cueOut ?: scteSignal.orEmpty()
+                            if (!hlsAdBreakActive || signal != hlsLastAdSignal) {
+                                hlsAdBreakActive = true
+                                hlsLastAdSignal = signal
+                                Toast.makeText(this@MainActivity, "HLS ad-break संकेत मिला।", Toast.LENGTH_LONG).show()
+                            }
+                        }
                         hlsDiagnosticOutput?.text =
-                            "HLS playlist polls: $hlsDiagnosticPolls\n\n" + result.first + "\n\nDetected markers:\n" + summary +
-                            "\n\nहर 8 सेकंड में root और child variant playlists की जाँच होती है। विज्ञापन stream में सीधे जोड़ा गया हो तो playlist marker उपलब्ध नहीं होगा। अभी broadcaster ad replacement या own ad insertion चालू नहीं है।"
+                            "HLS background monitor: चालू\nPlayback polls: $hlsDiagnosticPolls\nAd-break signal: " +
+                            if (hlsAdBreakActive) "संकेत मिला" else "अभी कोई संकेत नहीं" +
+                            "\n\n" + result.first +
+                            "\n\nयह मॉनिटर Diagnostics डायलॉग बंद होने पर भी playback के दौरान चलता रहता है। App/player बंद या playback pause होने पर सक्रिय scan रुकता है। Stream में ad markers न हों तो विज्ञापन की पहचान संभव नहीं होगी। यह अभी केवल संकेत पहचानता है; विज्ञापन बदलता या अपना विज्ञापन insert नहीं करता।"
                     }
                 }.start()
             }
@@ -528,7 +553,7 @@ class MainActivity : AppCompatActivity() {
             val markers = linkedSetOf<String>()
             docs.values.forEach { doc ->
                 if (doc.body.startsWith("PROBE_ERROR:")) {
-                    markers.add("Child playlist probe issue (" + doc.url.host + "): " + doc.body.removePrefix("PROBE_ERROR:").take(100))
+                    markers.add("PROBE-ERROR [" + doc.url.host + "]: " + doc.body.removePrefix("PROBE_ERROR:").take(100))
                 } else {
                     doc.body.lineSequence().map { it.trim() }.filter { it.startsWith("#") }.forEach { line ->
                         val upper = line.uppercase()
@@ -543,26 +568,32 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             val summary = "इस poll में " + docs.size + " HLS playlists जाँची गईं (root + अधिकतम 8 child playlists)।"
-            val details = if (markers.isEmpty()) "किसी जाँची गई playlist में CUE-OUT / CUE-IN / SCTE-35 / DATERANGE marker नहीं मिला।" else markers.joinToString("\n")
+            val details = if (markers.isEmpty()) "जाँची गई playlists में कोई ad marker नहीं मिला।" else markers.joinToString("\n")
             (summary + "\n" + details) to markers
         } catch (e: Exception) {
             ("HLS probe error: " + e.javaClass.simpleName + ": " + (e.message ?: "unknown")).take(300) to emptySet()
         }
     }
 
+    private fun startHlsBackgroundMonitor() {
+        hlsDiagnosticGeneration++
+        hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll)
+        hlsDiagnosticPolls = 0
+        hlsAdBreakActive = false
+        hlsLastAdSignal = ""
+        hlsDiagnosticLastResult = "Live HLS monitor शुरू हुआ है। Diagnostics बंद कर सकते हैं; playback के दौरान scan जारी रहेगा।"
+        hlsDiagnosticHandler.post(hlsDiagnosticPoll)
+    }
+
     private fun showHlsDiagnostics() {
-        val target = currentPlaybackUri
-        if (target == null) {
+        if (currentPlaybackUri == null) {
             AlertDialog.Builder(this).setTitle("Stream Diagnostics")
                 .setMessage("पहले MultiPlayer में live stream चलाएँ, फिर यहाँ diagnostics खोलें।")
                 .setPositiveButton("OK", null).show()
             return
         }
-        hlsDiagnosticGeneration++
-        hlsDiagnosticPolls = 0
-        hlsDiagnosticEvents.clear()
         val output = TextView(this).apply {
-            text = "HLS playlist की जाँच शुरू हो रही है…\nRoot और child variant playlists जाँची जाएँगी।"
+            text = "HLS background monitor: चालू\nPlayback polls: $hlsDiagnosticPolls\n\n$hlsDiagnosticLastResult\n\nडायलॉग बंद करने के बाद भी playback चलते समय मॉनिटर चालू रहेगा।"
             textSize = 14f
             setTextColor(0xFFE5EAF1.toInt())
             setPadding(20, 16, 20, 16)
@@ -573,13 +604,10 @@ class MainActivity : AppCompatActivity() {
         hlsDiagnosticOutput = output
         hlsDiagnosticDialog = dialog
         dialog.setOnDismissListener {
-            hlsDiagnosticGeneration++
-            hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll)
             hlsDiagnosticOutput = null
             hlsDiagnosticDialog = null
         }
         dialog.show()
-        hlsDiagnosticHandler.post(hlsDiagnosticPoll)
     }
 
     private fun showAppDrawer() {
@@ -3653,6 +3681,7 @@ private fun showAddLinkDialog() {
             })
             status.text = "Loading media…"
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
+            startHlsBackgroundMonitor()
             // Keep the video clean on start; the user reveals the custom controls with a tap.
             pv.hideController()
             updatePictureInPictureParams()
