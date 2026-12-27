@@ -57,12 +57,13 @@ jobs:
         working-directory: multiplayer-player
         run: gradle --no-daemon clean assembleRelease
 
-      - name: Set up Android SDK Build Tools
+      - name: Set up Android SDK
         uses: android-actions/setup-android@v4
-        with:
-          packages: |
-            platforms;android-36
-            build-tools;35.0.0
+
+      - name: Install Android SDK verification tools
+        run: |
+          set -euo pipefail
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - name: Verify signed release APK
         run: |
