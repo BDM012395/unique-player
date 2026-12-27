@@ -151,6 +151,12 @@ internal class CloudStreamPluginRuntime(
         true
     }
 
+    fun installedVersion(internalName: String): Int? {
+        val safeName = internalName.replace(Regex("[^A-Za-z0-9_.-]"), "_").take(80)
+        val file = File(context.filesDir, "cloudstream/extensions/$safeName/$safeName.cs3")
+        return if (file.isFile) runCatching { readManifest(file).version }.getOrNull() else null
+    }
+
     fun installedPackageFiles(): List<File> {
         val root = File(context.filesDir, "cloudstream/extensions")
         return root.listFiles()?.filter { it.isDirectory }
