@@ -167,6 +167,7 @@ class MainActivity : AppCompatActivity() {
         }
         androidx.core.view.ViewCompat.requestApplyInsets(rootScroll)
         playerContainer = findViewById(R.id.player_container)
+        playerContainer.visibility = View.GONE
         pv = findViewById(R.id.player_view)
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
@@ -4010,6 +4011,7 @@ private fun showAddLinkDialog() {
         skipPreRoll: Boolean = false,
         isMovieContent: Boolean = false
     ) {
+        playerContainer.visibility = View.VISIBLE
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
             playbackRequestGeneration
