@@ -32,11 +32,11 @@ jobs:
           grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
           grep -Fq 'com.manutech.allinoneplayer' multiplayer-latest.json
           # Current release metadata must match the APK being built.
-          grep -Eq 'versionCode = 6' multiplayer-player/app/build.gradle.kts
-          grep -Eq 'versionName = "1.0.5"' multiplayer-player/app/build.gradle.kts
-          grep -Eq '"version": "1.0.5"' multiplayer-latest.json
-          grep -Eq '"versionCode": 6' multiplayer-latest.json
-          grep -Fq 'multiplayer-v1.0.5/app-release.apk' multiplayer-latest.json
+          grep -Eq 'versionCode = 7' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.0.6"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.0.6"' multiplayer-latest.json
+          grep -Eq '"versionCode": 7' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.0.6/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -100,11 +100,11 @@ jobs:
       - name: Publish installable MultiPlayer release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: multiplayer-v1.0.5
-          name: MultiPlayer v1.0.5
+          tag_name: multiplayer-v1.0.6
+          name: MultiPlayer v1.0.6
           target_commitish: multiplayer
           draft: false
           prerelease: false
           overwrite_files: false
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.0.5 signed Android release. Fixes the update handoff so the app opens the official APK download in Google Chrome for Android's standard download and installation flow."
+          body: "MultiPlayer v1.0.6 signed Android release. Adds a startup interstitial attempt and movie-only 30-minute playback mid-roll; existing pre-roll ads remain."
