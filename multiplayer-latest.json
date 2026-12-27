@@ -1,7 +1,7 @@
 {
-  "version": "1.0.8",
-  "versionCode": 9,
+  "version": "1.0.9",
+  "versionCode": 10,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.8/app-release.apk",
-  "releaseNotes": "Expands local HLS diagnostics to inspect master playlists and child variants for CUE-OUT, CUE-IN, SCTE-35 and DATERANGE markers. Detection only; broadcaster ad replacement is not enabled."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.0.9/app-release.apk",
+  "releaseNotes": "Keeps HLS marker monitoring active during playback after closing the diagnostics panel. Detection depends on markers exposed by the stream; ad replacement is not enabled."
 }
