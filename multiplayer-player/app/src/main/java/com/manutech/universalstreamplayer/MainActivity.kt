@@ -863,18 +863,32 @@ class MainActivity : AppCompatActivity() {
                     .setPositiveButton("OK", null).show()
                 return@launch
             }
-            val labels = available.map { "${it.name}  •  v${it.version}\n${it.repositoryName}" }.toTypedArray()
+            val labels = available.map { extension ->
+                val installedVersion = cloudStreamRuntime.installedVersion(extension.internalName)
+                val state = when {
+                    installedVersion == null -> "AVAILABLE"
+                    extension.version > installedVersion -> "UPDATE AVAILABLE • installed v$installedVersion"
+                    else -> "INSTALLED • v$installedVersion"
+                }
+                "${extension.name}  •  v${extension.version}\n$state  •  ${extension.repositoryName}"
+            }.toTypedArray()
             AlertDialog.Builder(this@MainActivity)
                 .setTitle("Available extensions")
                 .setItems(labels) { _, index ->
                     val selected = available[index]
+                    val installedVersion = cloudStreamRuntime.installedVersion(selected.internalName)
+                    if (installedVersion != null && selected.version <= installedVersion) {
+                        Toast.makeText(this@MainActivity, "${selected.name} is already installed at v$installedVersion", Toast.LENGTH_LONG).show()
+                        return@setItems
+                    }
+                    val action = if (installedVersion == null) "INSTALL" else "UPDATE"
                     AlertDialog.Builder(this@MainActivity)
-                        .setTitle("Install ${selected.name}?")
+                        .setTitle("$action ${selected.name}?")
                         .setMessage("Repository: ${selected.repositoryName}\nAuthors: ${selected.authors.joinToString().ifBlank { "Not specified" }}\n\nThis extension contains executable code.")
                         .setNegativeButton("CANCEL", null)
-                        .setPositiveButton("INSTALL") { _, _ ->
+                        .setPositiveButton(action) { _, _ ->
                             extensionScope.launch {
-                                Toast.makeText(this@MainActivity, "Installing ${selected.name}…", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(this@MainActivity, "$action ${selected.name}…", Toast.LENGTH_SHORT).show()
                                 runCatching { cloudStreamRuntime.install(selected) }
                                     .onSuccess {
                                         Toast.makeText(this@MainActivity, "${selected.name} installed. Enable its provider in Providers.", Toast.LENGTH_LONG).show()
