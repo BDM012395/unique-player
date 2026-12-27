@@ -647,6 +647,42 @@ class MainActivity : AppCompatActivity() {
     private var startIoPreRoll: com.startapp.sdk.adsbase.StartAppAd? = null
     @Volatile private var startIoPreRollReady = false
     @Volatile private var startIoPreRollLoading = false
+    private val movieAdHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var moviePlaybackElapsedMs = 0L
+    private var movieLastTickAt = 0L
+    private var movieMidRollPending = false
+    private var isMoviePlaybackSession = false
+    private val movieAdTick = object : Runnable {
+        override fun run() {
+            val exo = player
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (isMoviePlaybackSession && exo?.isPlaying == true && !movieMidRollPending) {
+                if (movieLastTickAt > 0L) moviePlaybackElapsedMs += (now - movieLastTickAt).coerceAtMost(2000L)
+                if (moviePlaybackElapsedMs >= 30L * 60L * 1000L) {
+                    movieMidRollPending = true
+                    exo.pause()
+                    showStartIoInterstitial {
+                        movieMidRollPending = false
+                        moviePlaybackElapsedMs = 0L
+                        if (!isFinishing && !isDestroyed && player === exo) exo.play()
+                    }
+                    movieLastTickAt = 0L
+                    return
+                }
+            }
+            movieLastTickAt = if (isMoviePlaybackSession && exo?.isPlaying == true) now else 0L
+            movieAdHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private fun resetMovieMidRollTimer(isMovie: Boolean) {
+        isMoviePlaybackSession = isMovie
+        moviePlaybackElapsedMs = 0L
+        movieLastTickAt = 0L
+        movieMidRollPending = false
+        movieAdHandler.removeCallbacks(movieAdTick)
+        if (isMovie) movieAdHandler.postDelayed(movieAdTick, 1000L)
+    }
 
     private fun loadStartIoPreRoll() {
         if (isFinishing || isDestroyed || startIoPreRollReady || startIoPreRollLoading) return
@@ -691,25 +727,34 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
-    private fun showStartIoInterstitial() {
+    private fun showStartIoInterstitial(onFinished: () -> Unit = {}) {
         val now = System.currentTimeMillis()
-        if (isFinishing || isFullscreen || isInPictureInPictureMode ||
-            !startIoInterstitialReady || now - lastStartIoInterstitialAt < 120_000L) return
-        val ad = startIoInterstitial ?: return
+        if (isFinishing || isDestroyed || isFullscreen || isInPictureInPictureMode ||
+            !startIoInterstitialReady || now - lastStartIoInterstitialAt < 120_000L) {
+            onFinished()
+            return
+        }
+        val ad = startIoInterstitial ?: run { onFinished(); return }
         startIoInterstitialReady = false
         lastStartIoInterstitialAt = now
-        ad.showAd()
-        // Prepare the next ad asynchronously; if no fill is available, continue without blocking.
-        startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-            nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
-                override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
-                    startIoInterstitialReady = true
-                }
-                override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) {
-                    startIoInterstitialReady = false
-                }
-            })
+        var finished = false
+        fun finishAd() {
+            if (finished) return
+            finished = true
+            if (!isFinishing && !isDestroyed) onFinished()
+            startIoInterstitial = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
+                nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                    override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) { startIoInterstitialReady = true }
+                    override fun onFailedToReceiveAd(ad: com.startapp.sdk.adsbase.Ad?) { startIoInterstitialReady = false }
+                })
+            }
         }
+        ad.showAd(object : com.startapp.sdk.adsbase.adlisteners.AdDisplayListener {
+            override fun adHidden(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { finishAd() } }
+            override fun adDisplayed(ad: com.startapp.sdk.adsbase.Ad) {}
+            override fun adClicked(ad: com.startapp.sdk.adsbase.Ad) {}
+            override fun adNotDisplayed(ad: com.startapp.sdk.adsbase.Ad) { runOnUiThread { finishAd() } }
+        })
     }
 
     override fun onResume() {
@@ -2250,7 +2295,7 @@ private fun showAddLinkDialog() {
                 setPlayerOnlyVisible(true)
                 if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
                 else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
-                else playSavedStream(entry.playbackValue, entry.title)
+                else playSavedStream(entry.playbackValue, entry.title, isMovieContent = entry.category.equals("Movies", true))
             }
         }, LinearLayout.LayoutParams(0, -2, 1f))
         buttons.addView(Button(this).apply {
@@ -2884,12 +2929,12 @@ private fun showAddLinkDialog() {
         }.start()
     }
 
-    private fun playSavedStream(savedValue: String, displayTitle: String? = null) {
+    private fun playSavedStream(savedValue: String, displayTitle: String? = null, isMovieContent: Boolean = false) {
         val parsed = parseStreamInput(savedValue)
         // Catalog playback should use its own DRM license URL first, then the
         // manifest URL, and finally the Admin player's saved authorized license URL.
         play(Uri.parse(parsed.manifestUrl), parsed.mimeType, parsed.headers, parsed.clearKey, displayTitle,
-            incomingDrmInfo = parsed.drmInfo, allowSavedLicenseFallback = true)
+            incomingDrmInfo = parsed.drmInfo, allowSavedLicenseFallback = true, isMovieContent = isMovieContent)
     }
 
     private fun playEnteredUrl() {
@@ -3146,7 +3191,8 @@ private fun showAddLinkDialog() {
         incomingDrmInfo: IncomingDrmInfo? = null,
         playbackGeneration: Int? = null,
         allowSavedLicenseFallback: Boolean = false,
-        skipPreRoll: Boolean = false
+        skipPreRoll: Boolean = false,
+        isMovieContent: Boolean = false
     ) {
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
@@ -3164,7 +3210,7 @@ private fun showAddLinkDialog() {
                 val drmInfo = inspectMpdDrm(uri.toString(), requestHeaders)
                 runOnUiThread {
                     if (activeGeneration != playbackRequestGeneration || isFinishing || isDestroyed) return@runOnUiThread
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, skipPreRoll)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, drmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, skipPreRoll, isMovieContent)
                 }
             }.start()
             return
@@ -3174,13 +3220,15 @@ private fun showAddLinkDialog() {
             mimeOverride?.contains("mpegurl", true) == true || mimeOverride?.contains("dash+xml", true) == true ||
             listOf(".m3u8", ".mpd", ".mp4", ".m4v", ".mkv", ".webm", ".ts", ".mov", ".avi").any { videoPath.endsWith(it) }
         if (isVideoMedia && !skipPreRoll) {
+            resetMovieMidRollTimer(isMovieContent)
             showStartIoPreRoll {
                 if (activeGeneration == playbackRequestGeneration && !isFinishing && !isDestroyed) {
-                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, manifestDrmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, true)
+                    play(uri, mimeOverride, requestHeaders, clearKeyValue, displayTitle, manifestDrmInfo, true, incomingDrmInfo, activeGeneration, allowSavedLicenseFallback, true, isMovieContent)
                 }
             }
             return
         }
+        if (!isMovieContent) resetMovieMidRollTimer(false)
         val inlineClearKey = clearKeyValue?.let { parseClearKey(it) }
         val selectedDrmUuid = incomingDrmInfo?.uuid ?: drmUuid ?: manifestDrmInfo?.uuid
         // Do not reuse a manually configured license server for a different external
@@ -3827,7 +3875,7 @@ private fun showAddLinkDialog() {
         // when the user dismisses the PiP window with the system X).
         super.onStop()
     }
-    override fun onDestroy() { pv.player = null; player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() { movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
 
     companion object {
         private const val ACTION_PIP_CLOSE = "com.manutech.universalstreamplayer.PIP_CLOSE"
