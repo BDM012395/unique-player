@@ -66,6 +66,7 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer-rtsp:1.5.1")
     implementation("androidx.media3:media3-ui:1.5.1")
     implementation("com.startapp:inapp-sdk:5.5.2")
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 
     // CloudStream 4.6.0 API is pinned for .cs3 binary compatibility.
     // Do not upgrade independently of the extension compatibility test suite.
