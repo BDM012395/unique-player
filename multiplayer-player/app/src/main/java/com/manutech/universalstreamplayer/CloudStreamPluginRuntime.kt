@@ -12,6 +12,7 @@ import com.lagradost.cloudstream3.SubtitleFile
 import com.lagradost.cloudstream3.plugins.BasePlugin
 import com.lagradost.cloudstream3.plugins.Plugin
 import com.lagradost.cloudstream3.utils.ExtractorLink
+import com.lagradost.cloudstream3.utils.extractorApis
 import dalvik.system.PathClassLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -129,6 +130,7 @@ internal class CloudStreamPluginRuntime(
                 val failedProviders = APIHolder.allProviders.filter { it.sourcePlugin == canonical.absolutePath }
                 failedProviders.forEach { APIHolder.removePluginMapping(it) }
                 APIHolder.allProviders.removeAll { it.sourcePlugin == canonical.absolutePath }
+                extractorApis.removeAll { it.sourcePlugin == canonical.absolutePath }
             }
             throw IllegalStateException("Could not load CloudStream extension " + manifest.name, error)
         }
@@ -143,6 +145,7 @@ internal class CloudStreamPluginRuntime(
             runCatching { APIHolder.removePluginMapping(provider) }
         }
         APIHolder.allProviders.removeAll { it.sourcePlugin == path }
+        extractorApis.removeAll { it.sourcePlugin == path }
         val remainingEnabled = enabledProviderNames() - ownedProviders.map { it.name }.toSet()
         preferences.edit().putStringSet(ENABLED_PROVIDERS, remainingEnabled).apply()
         true
