@@ -1,6 +1,8 @@
 package com.manutech.universalstreamplayer
 
 import android.content.Context
+import android.content.res.AssetManager
+import android.content.res.Resources
 import com.lagradost.cloudstream3.APIHolder
 import com.lagradost.cloudstream3.MainAPI
 import com.lagradost.cloudstream3.SearchResponse
@@ -91,6 +93,16 @@ internal class CloudStreamPluginRuntime(
             }
             val instance = pluginClass.getDeclaredConstructor().newInstance() as BasePlugin
             instance.filename = canonical.absolutePath
+            if (manifest.requiresResources && instance is Plugin) {
+                val assets = AssetManager::class.java.getDeclaredConstructor().newInstance()
+                val addAssetPath = AssetManager::class.java.getMethod("addAssetPath", String::class.java)
+                addAssetPath.invoke(assets, canonical.absolutePath)
+                instance.resources = Resources(
+                    assets,
+                    context.resources.displayMetrics,
+                    context.resources.configuration
+                )
+            }
             loaded[canonical.path] = LoadedPlugin(canonical, instance, loader, manifest)
             if (instance is Plugin) instance.load(context) else instance.load()
             true
