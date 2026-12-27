@@ -46,6 +46,7 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.ui.PlayerView
+import com.startapp.sdk.adsbase.StartAppAd.AdMode
 import java.util.UUID
 import java.net.HttpURLConnection
 import java.net.URL
@@ -128,6 +129,7 @@ class MainActivity : AppCompatActivity() {
         // Test ads only while validating the integration; disable before production release.
         com.startapp.sdk.adsbase.StartAppSDK.setTestAdsEnabled(BuildConfig.DEBUG)
         com.startapp.sdk.adsbase.StartAppSDK.init(this, "211255189")
+        recordAdDiagnostic("SDK_INIT_CALLED appId=211255189 sdkVersion=" + runCatching { com.startapp.sdk.adsbase.StartAppSDK.getVersion() }.getOrDefault("unknown") + " buildDebug=" + BuildConfig.DEBUG)
         // Preload an automatic Start.io ad for the pre-roll before video playback; SDK 5.5.2 exposes the listener overload.
         loadStartIoPreRoll()
         // Preload an interstitial instance for section-entry placements.
@@ -986,7 +988,7 @@ class MainActivity : AppCompatActivity() {
         recordAdDiagnostic("PRE_ROLL_LOAD_REQUEST count=$startIoPreRollLoadCount")
         try {
             startIoPreRoll = com.startapp.sdk.adsbase.StartAppAd(this).also { nextAd ->
-                nextAd.loadAd(object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
+                nextAd.loadAd(AdMode.VIDEO, object : com.startapp.sdk.adsbase.adlisteners.AdEventListener {
                     override fun onReceiveAd(ad: com.startapp.sdk.adsbase.Ad) {
                         startIoPreRollLoading = false
                         startIoPreRollReady = true
@@ -998,8 +1000,8 @@ class MainActivity : AppCompatActivity() {
                         startIoPreRollLoading = false
                         startIoPreRollReady = false
                         startIoPreRollLastState = "LOAD_FAILED"
-                        startIoPreRollLastFailure = ad?.toString()?.take(240) ?: "SDK returned no error details"
-                        recordAdDiagnostic("PRE_ROLL_LOAD_FAILED reason=$startIoPreRollLastFailure")
+                        startIoPreRollLastFailure = ad?.errorMessage?.take(240) ?: "SDK returned no error details"
+                        recordAdDiagnostic("PRE_ROLL_LOAD_FAILED errorMessage=$startIoPreRollLastFailure")
                     }
                 })
             }
