@@ -235,7 +235,7 @@ class MainActivity : AppCompatActivity() {
             mediaPicker.launch(arrayOf("video/*","audio/*"))
         }
         findViewById<Button>(R.id.live_sports_button).setOnClickListener {
-            refreshRemoteMediaCatalog { showLibrary("Live Sports") }
+            refreshRemoteMediaCatalog { showLibrary("Live Sports"); showStartIoInterstitial() }
         }
         findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories(); showStartIoInterstitial() }
         findViewById<Button>(R.id.iptv_button).setOnClickListener {
@@ -580,6 +580,12 @@ class MainActivity : AppCompatActivity() {
         try { startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, Uri.parse(downloadUrl))) }
         catch (_: android.content.ActivityNotFoundException) {
             AlertDialog.Builder(this).setTitle("Browser not available").setMessage("Please open this link in your browser:\n$downloadUrl").setPositiveButton("OK", null).show()
+        }
+    }
+
+    private fun showStartIoInterstitial() {
+        if (!isFinishing && !isFullscreen && !isInPictureInPictureMode) {
+            com.startapp.sdk.adsbase.StartAppAd.showAd(this)
         }
     }
 
@@ -3199,6 +3205,7 @@ class MainActivity : AppCompatActivity() {
         url.clearFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         isFullscreen = true
+        findViewById<View>(R.id.start_io_banner)?.visibility = View.GONE
         savedRootContentPadding = intArrayOf(rootContent.paddingLeft, rootContent.paddingTop, rootContent.paddingRight, rootContent.paddingBottom)
         savedRootScrollPadding = intArrayOf(rootScroll.paddingLeft, rootScroll.paddingTop, rootScroll.paddingRight, rootScroll.paddingBottom)
         rootScroll.scrollTo(0, 0)
@@ -3243,6 +3250,7 @@ class MainActivity : AppCompatActivity() {
     private fun exitFullscreen() {
         if (!isFullscreen) return
         isFullscreen = false
+        findViewById<View>(R.id.start_io_banner)?.visibility = View.VISIBLE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
         val keepAwake = getSharedPreferences(PlayerSettingsActivity.PREFS, MODE_PRIVATE)
