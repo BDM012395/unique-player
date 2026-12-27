@@ -82,7 +82,7 @@ internal data class CloudStreamSitePlugin(
             return CloudStreamSitePlugin(
                 url = url,
                 status = status,
-                version = version,
+                version = extensionVersion,
                 apiVersion = apiVersion,
                 name = name,
                 internalName = internalName,
@@ -120,7 +120,7 @@ internal data class CloudStreamPluginManifest(
             return CloudStreamPluginManifest(
                 name = name,
                 pluginClassName = className,
-                version = extensionVersion,
+                version = version,
                 requiresResources = json.optBoolean("requiresResources", false)
             )
         }
