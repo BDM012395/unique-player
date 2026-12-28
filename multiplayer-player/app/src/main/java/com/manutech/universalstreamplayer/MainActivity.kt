@@ -2768,25 +2768,16 @@ private fun showAddLinkDialog() {
 
     private fun setupInlineContentSearch() {
         val searchInput = findViewById<EditText>(R.id.content_search_input)
-        val filter = findViewById<Spinner>(R.id.content_search_filter)
-        filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
-            listOf("All content", "Movies", "Series", "Live Sports", "IPTV", "Videos"))
         searchInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                refreshInlineContentSearch(s?.toString().orEmpty(), filter.selectedItem?.toString() ?: "All content")
+                refreshInlineContentSearch(s?.toString().orEmpty())
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
-            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
-            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
-                refreshInlineContentSearch(searchInput.text.toString(), filter.selectedItem?.toString() ?: "All content")
-            }
-        }
     }
 
-    private fun refreshInlineContentSearch(queryText: String, selectedFilter: String) {
+    private fun refreshInlineContentSearch(queryText: String) {
         val scroll = findViewById<ScrollView>(R.id.content_search_scroll)
         val results = findViewById<LinearLayout>(R.id.content_search_results)
         results.removeAllViews()
@@ -2795,21 +2786,16 @@ private fun showAddLinkDialog() {
             scroll.visibility = View.GONE
             return
         }
-        val filterMatches: (String) -> Boolean = { category ->
-            when (selectedFilter) {
-                "Movies" -> category.equals("Movies", true) || category.contains("movie", true)
-                "Series" -> category.equals("Series", true) || category.contains("series", true)
-                "Live Sports" -> category.contains("sports", true)
-                "IPTV" -> category.startsWith("IPTV", true)
-                "Videos" -> category.contains("video", true) || category.equals("Movies & Videos", true)
-                else -> true
-            }
-        }
         val localMatches = libraryEntries.filter {
-            it.title.contains(query, true) && filterMatches(it.category)
+            it.title.contains(query, true) ||
+                it.seriesName.contains(query, true) ||
+                it.seasonName.contains(query, true)
         }
         val remoteMatches = remoteMediaEntries.filter {
-            it.title.contains(query, true) && filterMatches(it.category)
+            it.title.contains(query, true) ||
+                it.episodeTitle.contains(query, true) ||
+                it.season.contains(query, true) ||
+                it.genre.contains(query, true)
         }
         val seen = HashSet<String>()
         var count = 0
