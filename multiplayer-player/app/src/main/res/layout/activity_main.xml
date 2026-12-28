@@ -23,7 +23,7 @@
   </LinearLayout>
 
   <FrameLayout android:id="@+id/player_container" android:layout_width="match_parent" android:layout_height="230dp"
-   android:layout_marginStart="-12dp" android:layout_marginEnd="-12dp"
+   android:layout_marginStart="-16dp" android:layout_marginEnd="-16dp"
    android:background="#000000">
    <androidx.media3.ui.PlayerView android:id="@+id/player_view"
     android:layout_width="match_parent" android:layout_height="match_parent"
