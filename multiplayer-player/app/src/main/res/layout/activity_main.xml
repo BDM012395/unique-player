@@ -31,6 +31,24 @@
     app:resize_mode="fit" app:surface_type="texture_view" app:controller_layout_id="@layout/nova_player_controls"/>
   </FrameLayout>
 
+  <EditText android:id="@+id/content_search_input" android:layout_width="match_parent"
+   android:layout_height="48dp" android:layout_marginTop="8dp"
+   android:hint="Search movies, series, sports, channels…"
+   android:singleLine="true" android:imeOptions="actionSearch"
+   android:inputType="text" android:textColor="#FFFFFF"
+   android:textColorHint="#9A9DA5" android:paddingStart="14dp" android:paddingEnd="14dp"
+   android:backgroundTint="#21D18B"/>
+  <Spinner android:id="@+id/content_search_filter" android:layout_width="match_parent"
+   android:layout_height="42dp" android:layout_marginTop="4dp"
+   android:backgroundTint="#21D18B"/>
+  <ScrollView android:id="@+id/content_search_scroll" android:layout_width="match_parent"
+   android:layout_height="150dp" android:layout_marginTop="4dp"
+   android:visibility="gone" android:fillViewport="false"
+   android:background="#191D24">
+   <LinearLayout android:id="@+id/content_search_results" android:layout_width="match_parent"
+    android:layout_height="wrap_content" android:orientation="vertical" android:padding="4dp"/>
+  </ScrollView>
+
   <TextView android:id="@+id/status_text" android:layout_width="match_parent" android:layout_height="wrap_content"
    android:text="Ready to play" android:textColor="#AEB7C2" android:textSize="11sp"
    android:paddingTop="8dp" android:paddingBottom="7dp"/>
