@@ -2954,13 +2954,26 @@ private fun showAddLinkDialog() {
         AlertDialog.Builder(this).setTitle("Volume").setView(box).setPositiveButton("Done", null).show()
     }
 
+    private fun pictureInPictureAspectRatio(): Rational {
+        val videoSize = player?.videoSize
+        val rawWidth = videoSize?.width ?: 0
+        val rawHeight = videoSize?.height ?: 0
+        if (rawWidth <= 0 || rawHeight <= 0) return Rational(16, 9)
+        val displayRatio = (rawWidth * videoSize.pixelWidthHeightRatio / rawHeight)
+            .toDouble()
+            .coerceIn(1.0 / 2.39, 2.39)
+        val denominator = 1000
+        val numerator = (displayRatio * denominator).toInt().coerceIn(1, 2390)
+        return Rational(numerator, denominator)
+    }
+
     private fun updatePictureInPictureParams() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || !::pv.isInitialized) return
         val exo = player
         val canEnter = exo != null && exo.playWhenReady &&
             (exo.playbackState == Player.STATE_READY || exo.playbackState == Player.STATE_BUFFERING)
         val builder = PictureInPictureParams.Builder()
-            .setAspectRatio(Rational(16, 9))
+            .setAspectRatio(pictureInPictureAspectRatio())
             .setActions(buildPipActions())
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             builder.setSeamlessResizeEnabled(true)
@@ -2984,7 +2997,7 @@ private fun showAddLinkDialog() {
             pipRequestInProgress = true
             val entered = enterPictureInPictureMode(
                 PictureInPictureParams.Builder()
-                    .setAspectRatio(Rational(16, 9))
+                    .setAspectRatio(pictureInPictureAspectRatio())
                     .setActions(buildPipActions())
                     .build()
             )
@@ -3917,6 +3930,7 @@ private fun showAddLinkDialog() {
                 override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
                     status.text = "Video output: ${videoSize.width}×${videoSize.height} • stream decoded"
                     android.util.Log.i("UniversalPlayerVideo", "videoSize=${videoSize.width}x${videoSize.height}, pixelRatio=${videoSize.pixelWidthHeightRatio}")
+                    updatePictureInPictureParams()
                 }
                 override fun onMediaMetadataChanged(mediaMetadata: MediaMetadata) {
                     refreshNowPlayingTitle(mediaMetadata.title)
