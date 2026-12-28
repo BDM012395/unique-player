@@ -38,9 +38,6 @@
    android:inputType="text" android:textColor="#FFFFFF"
    android:textColorHint="#9A9DA5" android:paddingStart="14dp" android:paddingEnd="14dp"
    android:backgroundTint="#21D18B"/>
-  <Spinner android:id="@+id/content_search_filter" android:layout_width="match_parent"
-   android:layout_height="42dp" android:layout_marginTop="4dp"
-   android:backgroundTint="#21D18B"/>
   <ScrollView android:id="@+id/content_search_scroll" android:layout_width="match_parent"
    android:layout_height="150dp" android:layout_marginTop="4dp"
    android:visibility="gone" android:fillViewport="false"
