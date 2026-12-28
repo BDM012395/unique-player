@@ -156,6 +156,7 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(rootScroll)
         playerContainer = findViewById(R.id.player_container)
         pv = findViewById(R.id.player_view)
+        setupInlineContentSearch()
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
         pv.setControllerHideOnTouch(true)
@@ -2763,6 +2764,106 @@ private fun showAddLinkDialog() {
         detailDialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         detailDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(),
             (resources.displayMetrics.heightPixels * 0.82f).toInt())
+    }
+
+    private fun setupInlineContentSearch() {
+        val searchInput = findViewById<EditText>(R.id.content_search_input)
+        val filter = findViewById<Spinner>(R.id.content_search_filter)
+        filter.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item,
+            listOf("All content", "Movies", "Series", "Live Sports", "IPTV", "Videos"))
+        searchInput.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                refreshInlineContentSearch(s?.toString().orEmpty(), filter.selectedItem?.toString() ?: "All content")
+            }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        filter.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onNothingSelected(parent: android.widget.AdapterView<*>?) {}
+            override fun onItemSelected(parent: android.widget.AdapterView<*>?, view: View?, position: Int, id: Long) {
+                refreshInlineContentSearch(searchInput.text.toString(), filter.selectedItem?.toString() ?: "All content")
+            }
+        }
+    }
+
+    private fun refreshInlineContentSearch(queryText: String, selectedFilter: String) {
+        val scroll = findViewById<ScrollView>(R.id.content_search_scroll)
+        val results = findViewById<LinearLayout>(R.id.content_search_results)
+        results.removeAllViews()
+        val query = queryText.trim()
+        if (query.isBlank()) {
+            scroll.visibility = View.GONE
+            return
+        }
+        val filterMatches: (String) -> Boolean = { category ->
+            when (selectedFilter) {
+                "Movies" -> category.equals("Movies", true) || category.contains("movie", true)
+                "Series" -> category.equals("Series", true) || category.contains("series", true)
+                "Live Sports" -> category.contains("sports", true)
+                "IPTV" -> category.startsWith("IPTV", true)
+                "Videos" -> category.contains("video", true) || category.equals("Movies & Videos", true)
+                else -> true
+            }
+        }
+        val localMatches = libraryEntries.filter {
+            it.title.contains(query, true) && filterMatches(it.category)
+        }
+        val remoteMatches = remoteMediaEntries.filter {
+            it.title.contains(query, true) && filterMatches(it.category)
+        }
+        val seen = HashSet<String>()
+        var count = 0
+        fun addResult(title: String, subtitle: String, key: String, onClick: () -> Unit) {
+            if (!seen.add(key.lowercase())) return
+            count++
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(10), dp(9), dp(10), dp(9))
+                setBackgroundColor(if (count % 2 == 0) 0xFF202630.toInt() else 0xFF191D24.toInt())
+                addView(TextView(this@MainActivity).apply {
+                    text = title
+                    textSize = 14f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = subtitle
+                    textSize = 11f
+                    setTextColor(0xFF9EADBF.toInt())
+                    setPadding(0, dp(2), 0, 0)
+                })
+                setOnClickListener { onClick() }
+            }
+            results.addView(row, LinearLayout.LayoutParams(-1, -2))
+        }
+        localMatches.forEach { entry ->
+            addResult(entry.title, entry.category, entry.uri) {
+                stopPreviousPlaybackForIncomingLink()
+                setPlayerOnlyVisible(true)
+                if (entry.isPlaylist) loadPlaylistUrl(entry.uri)
+                else playSavedStream(entry.uri, entry.title, isMovieContent = entry.category.contains("movie", true))
+            }
+        }
+        remoteMatches.forEach { entry ->
+            addResult(entry.title, entry.category, entry.playbackValue) {
+                stopPreviousPlaybackForIncomingLink()
+                setPlayerOnlyVisible(true)
+                if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
+                else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
+                else playSavedStream(entry.playbackValue, entry.title, isMovieContent = entry.category.equals("Movies", true))
+            }
+        }
+        if (count == 0) {
+            results.addView(TextView(this).apply {
+                text = "कोई matching content नहीं मिला।"
+                textSize = 13f
+                setTextColor(0xFFB8C4D3.toInt())
+                setPadding(dp(10), dp(14), dp(10), dp(14))
+            })
+        }
+        scroll.visibility = View.VISIBLE
     }
 
     private fun showLibrary(category: String?) {
