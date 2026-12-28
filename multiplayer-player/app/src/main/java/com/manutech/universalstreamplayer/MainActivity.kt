@@ -46,6 +46,16 @@ import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.DefaultHttpDataSource
 import androidx.media3.datasource.DefaultDataSource
 import androidx.media3.ui.PlayerView
+import com.lagradost.cloudstream3.AnimeLoadResponse
+import com.lagradost.cloudstream3.LiveStreamLoadResponse
+import com.lagradost.cloudstream3.MovieLoadResponse
+import com.lagradost.cloudstream3.TvSeriesLoadResponse
+import com.lagradost.cloudstream3.utils.DrmExtractorLink
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import com.startapp.sdk.adsbase.StartAppAd.AdMode
 import java.util.UUID
 import java.net.HttpURLConnection
@@ -66,6 +76,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootFrame: FrameLayout
     private lateinit var rootScroll: ScrollView
     private lateinit var playerContainer: FrameLayout
+    private val cloudStreamCatalog by lazy { CloudStreamExtensionCatalog(applicationContext) }
+    private val cloudStreamRuntime by lazy { CloudStreamPluginRuntime(applicationContext) }
+    private val extensionScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var isCloudStreamPlayback = false
     private var isFullscreen = false
     private var pipRequestInProgress = false
     private val pipVisibilityState = LinkedHashMap<View, Int>()
@@ -155,6 +169,7 @@ class MainActivity : AppCompatActivity() {
         }
         androidx.core.view.ViewCompat.requestApplyInsets(rootScroll)
         playerContainer = findViewById(R.id.player_container)
+        playerContainer.visibility = View.GONE
         pv = findViewById(R.id.player_view)
         setupInlineContentSearch()
         applySavedPlayerLanguageDefaults()
@@ -267,6 +282,12 @@ class MainActivity : AppCompatActivity() {
         handleIncomingVideoIntent(intent)
         // The app reads only the centrally verified online IPTV catalog.
         checkOnlineCatalogUpdates()
+        findViewById<Button>(R.id.provider_search_button)?.setOnClickListener { performProviderSearch() }
+        extensionScope.launch {
+            runCatching { cloudStreamRuntime.loadInstalledExtensions() }
+                .onFailure { android.util.Log.e("MultiPlayerExtensions", "Could not restore installed providers", it) }
+            renderProviderHome()
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -748,6 +769,12 @@ class MainActivity : AppCompatActivity() {
             text = "MULTIPLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
         })
         item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
+        item("Extensions", "Add repositories, install and update CloudStream-compatible extensions") {
+            showExtensionsScreen()
+        }
+        item("Providers", "Choose which installed providers appear on Home and in universal search") {
+            showProviderManager()
+        }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
             startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
         }
@@ -763,6 +790,434 @@ class MainActivity : AppCompatActivity() {
         drawer.window?.setLayout((300 * resources.displayMetrics.density).toInt(), android.view.WindowManager.LayoutParams.MATCH_PARENT)
     }
 
+
+    private fun showExtensionsScreen() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(12), dp(18), dp(8))
+        }
+        fun action(label: String, detail: String, callback: () -> Unit) {
+            panel.addView(Button(this).apply {
+                text = label
+                isAllCaps = false
+                setOnClickListener { callback() }
+            })
+            panel.addView(TextView(this).apply {
+                text = detail
+                textSize = 11f
+                setTextColor(0xFF9EA8B6.toInt())
+                setPadding(dp(4), 0, dp(4), dp(8))
+            })
+        }
+        action("ADD REPOSITORY", "Paste a CloudStream repository manifest URL") { promptAddCloudStreamRepository() }
+        action("MANAGE REPOSITORIES", "View or remove added extension repositories") { showCloudStreamRepositories() }
+        action("BROWSE EXTENSIONS", "Find available extensions from your added repositories") { browseCloudStreamExtensions() }
+        action("INSTALLED EXTENSIONS", "View or remove installed extension packages") { showInstalledCloudStreamExtensions() }
+        action("MANAGE PROVIDERS", "Enable or disable providers registered by installed extensions") { showProviderManager() }
+        AlertDialog.Builder(this).setTitle("Extensions").setView(panel).setPositiveButton("CLOSE", null).show()
+    }
+
+    private fun promptAddCloudStreamRepository() {
+        val input = EditText(this).apply {
+            hint = "https://raw.githubusercontent.com/owner/repository/branch/repo.json"
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            setTextColor(0xFF101114.toInt())
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Add extension repository")
+            .setMessage("Only add repositories you trust. Extensions are executable third-party code.")
+            .setView(input)
+            .setNegativeButton("CANCEL", null)
+            .setPositiveButton("ADD", null)
+            .create().also { dialog ->
+                dialog.setOnShowListener {
+                    dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+                        val urlValue = input.text.toString().trim()
+                        if (urlValue.isBlank()) {
+                            input.error = "Repository URL is required"
+                            return@setOnClickListener
+                        }
+                        dialog.dismiss()
+                        extensionScope.launch {
+                            runCatching { cloudStreamCatalog.addRepository(urlValue) }
+                                .onSuccess {
+                                    Toast.makeText(this@MainActivity, "Repository added: ${it.name}", Toast.LENGTH_LONG).show()
+                                }
+                                .onFailure {
+                                    Toast.makeText(this@MainActivity, "Repository error: ${it.message}", Toast.LENGTH_LONG).show()
+                                }
+                        }
+                    }
+                }
+                dialog.show()
+            }
+    }
+
+    private fun showCloudStreamRepositories() {
+        val urls = cloudStreamCatalog.repositoryUrls()
+        if (urls.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("No repositories have been added.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Extension repositories")
+            .setItems(urls.toTypedArray()) { _, index ->
+                val selected = urls[index]
+                AlertDialog.Builder(this)
+                    .setTitle("Remove repository?")
+                    .setMessage(selected + "\n\nInstalled extensions from this repository will remain installed.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("REMOVE") { _, _ ->
+                        cloudStreamCatalog.removeRepository(selected)
+                        Toast.makeText(this, "Repository removed", Toast.LENGTH_SHORT).show()
+                    }.show()
+            }.show()
+    }
+
+    private fun browseCloudStreamExtensions() {
+        extensionScope.launch {
+            Toast.makeText(this@MainActivity, "Loading extension repositories…", Toast.LENGTH_SHORT).show()
+            val available = runCatching { cloudStreamCatalog.availableExtensions() }
+                .getOrElse {
+                    Toast.makeText(this@MainActivity, "Could not load extensions: ${it.message}", Toast.LENGTH_LONG).show()
+                    return@launch
+                }
+            if (available.isEmpty()) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage("No extensions were found. Add a valid CloudStream repository first.")
+                    .setPositiveButton("OK", null).show()
+                return@launch
+            }
+            val labels = available.map { extension ->
+                val installedVersion = cloudStreamRuntime.installedVersion(extension.internalName)
+                val state = when {
+                    installedVersion == null -> "AVAILABLE"
+                    extension.version == -1 || extension.version > installedVersion -> "UPDATE AVAILABLE • installed v$installedVersion"
+                    else -> "INSTALLED • v$installedVersion"
+                }
+                "${extension.name}  •  v${extension.version}\n$state  •  ${extension.repositoryName}"
+            }.toTypedArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Available extensions")
+                .setItems(labels) { _, index ->
+                    val selected = available[index]
+                    val installedVersion = cloudStreamRuntime.installedVersion(selected.internalName)
+                    if (installedVersion != null && selected.version != -1 && selected.version <= installedVersion) {
+                        Toast.makeText(this@MainActivity, "${selected.name} is already installed at v$installedVersion", Toast.LENGTH_LONG).show()
+                        return@setItems
+                    }
+                    val action = if (installedVersion == null) "INSTALL" else "UPDATE"
+                    AlertDialog.Builder(this@MainActivity)
+                        .setTitle("$action ${selected.name}?")
+                        .setMessage("Repository: ${selected.repositoryName}\nAuthors: ${selected.authors.joinToString().ifBlank { "Not specified" }}\n\nThis extension contains executable code.")
+                        .setNegativeButton("CANCEL", null)
+                        .setPositiveButton(action) { _, _ ->
+                            extensionScope.launch {
+                                Toast.makeText(this@MainActivity, "$action ${selected.name}…", Toast.LENGTH_SHORT).show()
+                                runCatching { cloudStreamRuntime.install(selected) }
+                                    .onSuccess {
+                                        Toast.makeText(this@MainActivity, "${selected.name} installed. Enable its provider in Providers.", Toast.LENGTH_LONG).show()
+                                        renderProviderHome()
+                                    }
+                                    .onFailure {
+                                        Toast.makeText(this@MainActivity, "Install failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                    }
+                            }
+                        }.show()
+                }.show()
+        }
+    }
+
+    private fun showInstalledCloudStreamExtensions() {
+        val files = cloudStreamRuntime.installedPackageFiles()
+        if (files.isEmpty()) {
+            AlertDialog.Builder(this).setMessage("No CloudStream extensions are installed.")
+                .setPositiveButton("OK", null).show()
+            return
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Installed extensions")
+            .setItems(files.map { it.nameWithoutExtension }.toTypedArray()) { _, index ->
+                val file = files[index]
+                AlertDialog.Builder(this)
+                    .setTitle("Remove ${file.nameWithoutExtension}?")
+                    .setMessage("This will unload its providers and remove the local extension package.")
+                    .setNegativeButton("CANCEL", null)
+                    .setPositiveButton("REMOVE") { _, _ ->
+                        extensionScope.launch {
+                            runCatching { cloudStreamRuntime.removeExtension(file) }
+                                .onSuccess {
+                                    Toast.makeText(this@MainActivity, "Extension removed", Toast.LENGTH_SHORT).show()
+                                    renderProviderHome()
+                                }
+                                .onFailure {
+                                    Toast.makeText(this@MainActivity, "Remove failed: ${it.message}", Toast.LENGTH_LONG).show()
+                                }
+                        }
+                    }.show()
+            }.show()
+    }
+
+    private fun showProviderManager() {
+        extensionScope.launch {
+            runCatching { cloudStreamRuntime.loadInstalledExtensions() }
+            val providers = cloudStreamRuntime.providers()
+            if (providers.isEmpty()) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setMessage("No providers are loaded. Install an extension first.")
+                    .setPositiveButton("OK", null).show()
+                return@launch
+            }
+            val enabled = cloudStreamRuntime.enabledProviderNames()
+            val selected = providers.map { it.name in enabled }.toBooleanArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Active providers")
+                .setMultiChoiceItems(providers.map { it.name }.toTypedArray(), selected) { _, index, checked ->
+                    selected[index] = checked
+                }
+                .setNegativeButton("CANCEL", null)
+                .setPositiveButton("SAVE") { _, _ ->
+                    providers.forEachIndexed { index, provider ->
+                        runCatching { cloudStreamRuntime.setProviderEnabled(provider.name, selected[index]) }
+                    }
+                    renderProviderHome()
+                }.show()
+        }
+    }
+
+    private fun renderProviderHome() {
+        val sectionContainer = findViewById<LinearLayout>(R.id.provider_home_sections) ?: return
+        val searchPanel = findViewById<View>(R.id.provider_search_panel) ?: return
+        val active = cloudStreamRuntime.activeProviders()
+        searchPanel.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
+        sectionContainer.visibility = if (active.isEmpty()) View.GONE else View.VISIBLE
+        sectionContainer.removeAllViews()
+        if (active.isEmpty()) return
+
+        sectionContainer.addView(TextView(this).apply {
+            text = "YOUR PROVIDERS"
+            textSize = 15f
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(0, dp(14), 0, dp(8))
+        })
+        extensionScope.launch {
+            val sections = cloudStreamRuntime.loadHomeSections()
+            if (isFinishing || isDestroyed) return@launch
+            sectionContainer.removeAllViews()
+            if (sections.isEmpty()) {
+                sectionContainer.addView(TextView(this@MainActivity).apply {
+                    text = "Providers are active. Their home catalogues are currently empty or unavailable."
+                    setTextColor(0xFF9EA8B6.toInt())
+                    textSize = 12f
+                    setPadding(0, dp(8), 0, dp(12))
+                })
+                return@launch
+            }
+            val providerHeaders = linkedMapOf<String, TextView>()
+            val tabsScroll = HorizontalScrollView(this@MainActivity).apply {
+                isHorizontalScrollBarEnabled = false
+            }
+            val tabs = LinearLayout(this@MainActivity).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, dp(4), 0, dp(6))
+            }
+            sections.map { it.providerName }.distinct().forEach { providerName ->
+                tabs.addView(Button(this@MainActivity).apply {
+                    text = providerName
+                    isAllCaps = false
+                    setOnClickListener {
+                        val target = providerHeaders[providerName] ?: return@setOnClickListener
+                        rootScroll.smoothScrollTo(0, sectionContainer.top + target.top)
+                    }
+                })
+            }
+            tabsScroll.addView(tabs)
+            sectionContainer.addView(tabsScroll)
+            sections.forEach { section ->
+                val header = TextView(this@MainActivity).apply {
+                    text = "${section.providerName}  •  ${section.sectionName}"
+                    textSize = 15f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    setPadding(0, dp(12), 0, dp(6))
+                }
+                if (section.providerName !in providerHeaders) providerHeaders[section.providerName] = header
+                sectionContainer.addView(header)
+                section.items.take(12).forEach { item ->
+                    sectionContainer.addView(Button(this@MainActivity).apply {
+                        text = item.name
+                        isAllCaps = false
+                        setOnClickListener {
+                            showProviderDetails(CloudStreamSearchHit(section.providerName, item))
+                        }
+                    })
+                }
+            }
+        }
+    }
+
+    private fun performProviderSearch() {
+        val query = findViewById<EditText>(R.id.provider_search_input)?.text?.toString().orEmpty().trim()
+        if (query.isBlank()) return
+        val resultsView = findViewById<LinearLayout>(R.id.provider_search_results) ?: return
+        resultsView.visibility = View.VISIBLE
+        resultsView.removeAllViews()
+        resultsView.addView(TextView(this).apply {
+            text = "Searching active providers…"
+            setTextColor(0xFF9EA8B6.toInt())
+        })
+        extensionScope.launch {
+            val results = cloudStreamRuntime.searchAll(query)
+            resultsView.removeAllViews()
+            if (results.isEmpty()) {
+                resultsView.addView(TextView(this@MainActivity).apply {
+                    text = "No results found for “$query”."
+                    setTextColor(0xFF9EA8B6.toInt())
+                })
+                return@launch
+            }
+            results.forEach { hit ->
+                resultsView.addView(Button(this@MainActivity).apply {
+                    text = "${hit.response.name}\n${hit.providerName}"
+                    isAllCaps = false
+                    setOnClickListener { showProviderDetails(hit) }
+                })
+            }
+        }
+    }
+
+    private fun showProviderDetails(hit: CloudStreamSearchHit) {
+        extensionScope.launch {
+            val response = runCatching { cloudStreamRuntime.loadDetails(hit) }.getOrElse {
+                Toast.makeText(this@MainActivity, "Could not load title: ${it.message}", Toast.LENGTH_LONG).show()
+                return@launch
+            } ?: return@launch
+            val description = buildString {
+                append(response.name)
+                response.year?.let { append("  •  ").append(it) }
+                response.plot?.takeIf { it.isNotBlank() }?.let { append("\n\n").append(it) }
+                append("\n\nProvider: ").append(hit.providerName)
+            }
+            when (response) {
+                is MovieLoadResponse -> AlertDialog.Builder(this@MainActivity)
+                    .setTitle(response.name)
+                    .setMessage(description)
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("PLAY") { _, _ -> playProviderEpisode(hit.providerName, response.name, response.dataUrl) }
+                    .show()
+                is LiveStreamLoadResponse -> AlertDialog.Builder(this@MainActivity)
+                    .setTitle(response.name)
+                    .setMessage(description)
+                    .setNegativeButton("CLOSE", null)
+                    .setPositiveButton("PLAY") { _, _ -> playProviderEpisode(hit.providerName, response.name, response.dataUrl) }
+                    .show()
+                is TvSeriesLoadResponse -> {
+                    val episodes = response.episodes
+                    if (episodes.isEmpty()) {
+                        AlertDialog.Builder(this@MainActivity).setTitle(response.name)
+                            .setMessage(description + "\n\nNo episodes were returned by this provider.")
+                            .setPositiveButton("CLOSE", null).show()
+                    } else {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(response.name)
+                            .setMessage(description)
+                            .setItems(episodes.mapIndexed { index, episode ->
+                                "${episode.season?.let { "S${it} " } ?: ""}${episode.episode?.let { "E${it} " } ?: ""}${episode.name ?: "Episode ${index + 1}"}"
+                            }.toTypedArray()) { _, index ->
+                                val episode = episodes[index]
+                                playProviderEpisode(hit.providerName, episode.name ?: response.name, episode.data)
+                            }.show()
+                    }
+                }
+                is AnimeLoadResponse -> {
+                    val episodes = response.episodes.entries.flatMap { (dub, items) ->
+                        items.map { dub to it }
+                    }
+                    if (episodes.isEmpty()) {
+                        AlertDialog.Builder(this@MainActivity).setTitle(response.name)
+                            .setMessage(description + "\n\nNo episodes were returned by this provider.")
+                            .setPositiveButton("CLOSE", null).show()
+                    } else {
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle(response.name)
+                            .setMessage(description)
+                            .setItems(episodes.mapIndexed { index, pair ->
+                                "${pair.first.name}  •  ${pair.second.name ?: "Episode ${index + 1}"}"
+                            }.toTypedArray()) { _, index ->
+                                val episode = episodes[index].second
+                                playProviderEpisode(hit.providerName, episode.name ?: response.name, episode.data)
+                            }.show()
+                    }
+                }
+                else -> AlertDialog.Builder(this@MainActivity)
+                    .setTitle(response.name)
+                    .setMessage(description + "\n\nThis title type is not yet mapped to a playable episode format.")
+                    .setPositiveButton("OK", null).show()
+            }
+        }
+    }
+
+    private fun playProviderEpisode(providerName: String, title: String, data: String) {
+        extensionScope.launch {
+            val subtitles = mutableListOf<com.lagradost.cloudstream3.SubtitleFile>()
+            val links = runCatching {
+                cloudStreamRuntime.extractLinks(providerName, data) { subtitles.add(it) }
+                    .filter { link ->
+                        link.type.name !in setOf("TORRENT", "MAGNET") &&
+                            Uri.parse(link.url).scheme in setOf("http", "https")
+                    }
+            }.getOrElse {
+                Toast.makeText(this@MainActivity, "Source extraction failed: ${it.message}", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            if (links.isEmpty()) {
+                Toast.makeText(this@MainActivity, "No playable sources were returned.", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            val labels = links.map { link ->
+                "${link.name}  •  ${if (link.quality > 0) "${link.quality}p" else "Auto"}"
+            }.toTypedArray()
+            AlertDialog.Builder(this@MainActivity)
+                .setTitle("Choose source")
+                .setItems(labels) { _, index ->
+                    val link = links[index]
+                    val headers = link.headers.toMutableMap()
+                    if (link.referer.isNotBlank()) headers["Referer"] = link.referer
+                    val mime = when (link.type.name) {
+                        "M3U8" -> "application/x-mpegURL"
+                        "DASH" -> "application/dash+xml"
+                        else -> "video/mp4"
+                    }
+                    val drm = (link as? DrmExtractorLink)?.let { drmLink ->
+                        runCatching {
+                            IncomingDrmInfo(
+                                uuid = UUID.fromString(drmLink.uuid.toString()),
+                                licenseUrl = drmLink.licenseUrl,
+                                kid = drmLink.kid,
+                                key = drmLink.key,
+                                kty = drmLink.kty,
+                                keyRequestParameters = drmLink.keyRequestParameters,
+                                licenseRequestHeaders = headers
+                            )
+                        }.getOrNull()
+                    }
+                    playerContainer.visibility = View.VISIBLE
+                    setPlayerOnlyVisible(true)
+                    isCloudStreamPlayback = true
+                    play(
+                        Uri.parse(link.url),
+                        mime,
+                        headers,
+                        displayTitle = title,
+                        incomingDrmInfo = drm,
+                        isMovieContent = true,
+                        externalSubtitles = subtitles
+                    )
+                }.show()
+        }
+    }
 
     private fun showAboutScreen() {
         val info = packageManager.getPackageInfo(packageName, 0)
@@ -3746,8 +4201,10 @@ private fun showAddLinkDialog() {
         playbackGeneration: Int? = null,
         allowSavedLicenseFallback: Boolean = false,
         skipPreRoll: Boolean = false,
-        isMovieContent: Boolean = false
+        isMovieContent: Boolean = false,
+        externalSubtitles: List<com.lagradost.cloudstream3.SubtitleFile> = emptyList()
     ) {
+        playerContainer.visibility = View.VISIBLE
         val activeGeneration = playbackGeneration ?: synchronized(this) {
             playbackRequestGeneration++
             playbackRequestGeneration
@@ -3832,6 +4289,22 @@ private fun showAddLinkDialog() {
         val item = MediaItem.Builder().setUri(uri)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(resolvedTitle).build()).apply {
             if (mime != null) setMimeType(mime)
+            externalSubtitles.forEach { subtitle ->
+                val extension = Uri.parse(subtitle.url).lastPathSegment.orEmpty().substringAfterLast('.', "").lowercase()
+                val subtitleMime = when (extension) {
+                    "srt" -> MimeTypes.APPLICATION_SUBRIP
+                    "ssa", "ass" -> "text/x-ssa"
+                    "ttml", "xml" -> MimeTypes.APPLICATION_TTML
+                    else -> MimeTypes.TEXT_VTT
+                }
+                addSubtitleConfiguration(
+                    MediaItem.SubtitleConfiguration.Builder(Uri.parse(subtitle.url))
+                        .setMimeType(subtitleMime)
+                        .setLanguage(subtitle.langTag ?: subtitle.lang)
+                        .setSelectionFlags(C.SELECTION_FLAG_DEFAULT)
+                        .build()
+                )
+            }
             val uuid = if (inlineClearKey != null) null else selectedDrmUuid
             val license = selectedLicenseUrl
             if (uuid != null && !license.isNullOrBlank()) {
@@ -4181,13 +4654,14 @@ private fun showAddLinkDialog() {
         isExternalPlayerOnly = visible
         for (index in 0 until rootContent.childCount) {
             val child = rootContent.getChildAt(index)
-            // Keep playback diagnostics visible in player-only mode. Hiding this view
-            // made catalog playback appear to have a permanently blank Status field.
-            child.visibility = if (visible || child.id == R.id.player_container || child.id == R.id.status_text) View.VISIBLE else View.GONE
+            child.visibility = if (!visible || child.id == R.id.player_container || child.id == R.id.status_text) View.VISIBLE else View.GONE
         }
-        if (!visible) {
+        if (visible) {
             rootScroll.visibility = View.VISIBLE
             playerContainer.visibility = View.VISIBLE
+        } else {
+            rootScroll.visibility = View.VISIBLE
+            playerContainer.visibility = View.GONE
         }
     }
 
@@ -4304,6 +4778,17 @@ private fun showAddLinkDialog() {
     override fun onBackPressed() {
         when {
             isFullscreen -> exitFullscreen()
+            isCloudStreamPlayback -> {
+                player?.let { exo ->
+                    exo.playWhenReady = false
+                    exo.stop()
+                    exo.clearMediaItems()
+                }
+                isCloudStreamPlayback = false
+                setPlayerOnlyVisible(false)
+                renderProviderHome()
+                status.text = "Ready"
+            }
             // Handle the external link before the IPTV screen. When an external
             // stream is opened over IPTV, the IPTV screen is still attached;
             // closing it here used to discard the user's channel list view.
@@ -4431,7 +4916,7 @@ private fun showAddLinkDialog() {
         // when the user dismisses the PiP window with the system X).
         super.onStop()
     }
-    override fun onDestroy() { hlsDiagnosticGeneration++; hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll); movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() { extensionScope.cancel(); hlsDiagnosticGeneration++; hlsDiagnosticHandler.removeCallbacks(hlsDiagnosticPoll); movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
 
     companion object {
         private const val ACTION_PIP_CLOSE = "com.manutech.universalstreamplayer.PIP_CLOSE"
