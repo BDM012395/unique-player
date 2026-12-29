@@ -2478,6 +2478,10 @@ private fun showAddLinkDialog() {
 
     private fun setupInlineContentSearch() {
         val searchInput = findViewById<EditText>(R.id.content_search_input)
+        // The results panel must never reserve a blank dark block on the home screen.
+        // It is expanded only while the user has entered a non-empty search query.
+        findViewById<ScrollView>(R.id.content_search_scroll).visibility = View.GONE
+        findViewById<LinearLayout>(R.id.content_search_results).removeAllViews()
         searchInput.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
