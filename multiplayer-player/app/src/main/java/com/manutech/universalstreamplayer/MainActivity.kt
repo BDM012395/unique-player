@@ -2752,9 +2752,9 @@ private fun showAddLinkDialog() {
     }
 
     private fun pictureInPictureAspectRatio(): Rational {
-        val videoSize = player?.videoSize
-        val rawWidth = videoSize?.width ?: 0
-        val rawHeight = videoSize?.height ?: 0
+        val videoSize = player?.videoSize ?: return Rational(16, 9)
+        val rawWidth = videoSize.width
+        val rawHeight = videoSize.height
         if (rawWidth <= 0 || rawHeight <= 0) return Rational(16, 9)
         val displayRatio = (rawWidth * videoSize.pixelWidthHeightRatio / rawHeight)
             .toDouble()
