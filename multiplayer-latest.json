@@ -1,7 +1,7 @@
 {
-  "version": "1.1.3",
-  "versionCode": 14,
+  "version": "1.1.4",
+  "versionCode": 15,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.3/app-release.apk",
-  "releaseNotes": "Adds Start.io banner load/impression/click diagnostics and separate interstitial load/show diagnostics; preserves app ID, package and signing identity. Ad display depends on publisher inventory."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.4/app-release.apk",
+  "releaseNotes": "Removes the Stream Diagnostics screen and background stream-marker scanner. Keeps Start.io ad integration and the existing app identity and signing configuration."
 }
