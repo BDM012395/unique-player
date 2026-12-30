@@ -4391,6 +4391,7 @@ private fun showAddLinkDialog() {
             status.text = "Loading media…"
             status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
             playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
+            findViewById<TextView>(R.id.player_section_title)?.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
             // Open selected video directly in the immersive player. Keep the
             // surface hidden on Home/IPTV until a video is actually selected.
@@ -4649,6 +4650,7 @@ private fun showAddLinkDialog() {
         player = null
         pv.player = null
         playerContainer.visibility = View.GONE
+        findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
         backgroundAudioOnly = false
         playerControlsLocked = false
         isExternalPlayerOnly = false
