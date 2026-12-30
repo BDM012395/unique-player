@@ -157,7 +157,6 @@ class MainActivity : AppCompatActivity() {
         playerContainer = findViewById(R.id.player_container)
         pv = findViewById(R.id.player_view)
         setupInlineContentSearch()
-        installBottomNavigation()
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
         pv.setControllerHideOnTouch(true)
@@ -2245,57 +2244,6 @@ private fun showAddLinkDialog() {
                 setPadding(0, dpHome(14), 0, dpHome(14))
             })
         }
-    }
-
-    private fun installBottomNavigation() {
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xF20B1020.toInt())
-                setStroke(dp(1), 0xFF28344C.toInt())
-            }
-            elevation = dp(16).toFloat()
-        }
-        fun item(label: String, glyph: String, action: () -> Unit) {
-            nav.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(12), dp(2), dp(12), dp(2))
-                addView(TextView(this@MainActivity).apply {
-                    text = glyph
-                    textSize = 19f
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFFFFC94A.toInt())
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = label
-                    textSize = 10f
-                    setTextColor(0xFFE4E9F3.toInt())
-                })
-                setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        item("Home", "⌂") {
-            if (isFullscreen) exitFullscreen()
-            returnToHomeAndClosePlayer()
-        }
-        item("Library", "▣") {
-            if (isFullscreen) exitFullscreen()
-            if (isIptvScreen) closeIptvScreen()
-            if (playerContainer.visibility == View.VISIBLE) returnToHomeAndClosePlayer()
-            showLibrary(null)
-        }
-        item("Settings", "⚙") {
-            if (isFullscreen) exitFullscreen()
-            if (isIptvScreen) closeIptvScreen()
-            if (playerContainer.visibility == View.VISIBLE) returnToHomeAndClosePlayer()
-            startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
-        }
-        rootFrame.addView(nav, FrameLayout.LayoutParams(-1, dp(58), android.view.Gravity.BOTTOM))
     }
 
     private fun loadCachedMediaCatalog() {
