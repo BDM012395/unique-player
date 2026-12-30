@@ -261,7 +261,14 @@ class MainActivity : AppCompatActivity() {
                 showStartIoInterstitial()
             }
         }
-        findViewById<Button>(R.id.movies_button).setOnClickListener { showMediaCategories(); showStartIoInterstitial() }
+        findViewById<Button>(R.id.movies_button).setOnClickListener {
+            refreshRemoteMediaCatalog { showRemoteMediaGrid("Movies") }
+            showStartIoInterstitial()
+        }
+        findViewById<Button>(R.id.series_button).setOnClickListener {
+            refreshRemoteMediaCatalog { showRemoteMediaGrid("Series") }
+            showStartIoInterstitial()
+        }
         findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
         findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
@@ -1670,11 +1677,19 @@ private fun showAddLinkDialog() {
             setTextColor(-1)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
-            text = "✕"
-            textSize = 23f
-            setTextColor(-1)
-            setPadding(dp(12), dp(4), dp(4), dp(4))
-            setOnClickListener { closeIptvScreen() }
+            text = "⌂  HOME"
+            textSize = 12f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFC94A.toInt())
+            setPadding(dp(12), dp(8), dp(8), dp(8))
+            contentDescription = "Return to Home"
+            setOnClickListener {
+                player?.let { exo -> exo.pause(); exo.stop(); exo.clearMediaItems() }
+                playerContainer.visibility = View.GONE
+                closeIptvScreen()
+                rootScroll.visibility = View.VISIBLE
+                rootScroll.smoothScrollTo(0, 0)
+            }
         })
         screen.addView(header)
         screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
@@ -4356,9 +4371,15 @@ private fun showAddLinkDialog() {
                 }
             })
             status.text = "Loading media…"
+            status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
+            playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
-            // Keep the video clean on start; the user reveals the custom controls with a tap.
+            // Open selected video directly in the immersive player. Keep the
+            // surface hidden on Home/IPTV until a video is actually selected.
             pv.hideController()
+            if (isVideoMedia) {
+                playerContainer.post { if (!isFinishing && !isDestroyed && player === exo && !isFullscreen) enterFullscreen() }
+            }
             updatePictureInPictureParams()
         }
     }
@@ -4597,6 +4618,20 @@ private fun showAddLinkDialog() {
     override fun onBackPressed() {
         when {
             isFullscreen -> exitFullscreen()
+            // A second Back from the player returns to the exact browsing screen.
+            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 -> {
+                player?.let { exo ->
+                    exo.playWhenReady = false
+                    exo.stop()
+                    exo.clearMediaItems()
+                    exo.release()
+                }
+                player = null
+                pv.player = null
+                playerContainer.visibility = View.GONE
+                status.visibility = View.VISIBLE
+                status.text = "Ready"
+            }
             // Handle the external link before the IPTV screen. When an external
             // stream is opened over IPTV, the IPTV screen is still attached;
             // closing it here used to discard the user's channel list view.

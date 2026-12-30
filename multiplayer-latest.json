@@ -1,7 +1,7 @@
 {
-  "version": "1.1.9",
-  "versionCode": 20,
+  "version": "1.2.0",
+  "versionCode": 21,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.9/app-release.apk",
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.0/app-release.apk",
   "releaseNotes": "MultiPlayer content-first home redesign with crown/play branding, catalog-backed movie and series browsing, Live TV & Sports rows, and refreshed navigation. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
 }
