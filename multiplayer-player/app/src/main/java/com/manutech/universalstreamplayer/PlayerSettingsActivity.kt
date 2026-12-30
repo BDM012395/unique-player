@@ -33,7 +33,10 @@ class PlayerSettingsActivity : AppCompatActivity() {
             setPadding(0, 0, 0, dp(16)); isClickable = true
             setOnClickListener { if (title == "Settings") finish() else showHome() }
         })
-        header.addView(text(title, 24f))
+        header.addView(text(title, 25f, 0xFFFFFFFF.toInt()).apply {
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            letterSpacing = 0.015f
+        })
         if (subtitle != null) header.addView(text(subtitle, 13f, 0xFF9EACCB.toInt()).apply { setPadding(0, dp(7), 0, 0) })
         root.addView(header)
         val scroll = ScrollView(this)
@@ -44,7 +47,13 @@ class PlayerSettingsActivity : AppCompatActivity() {
     private fun row(title: String, detail: String, action: () -> Unit = {}) {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF151F35.toInt()); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0xFF344267.toInt()) }
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF202B49.toInt(), 0xFF121B30.toInt())
+            ).apply {
+                cornerRadius = dp(18).toFloat()
+                setStroke(dp(1), 0xFF3A456B.toInt())
+            }
             isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
         item.addView(text(title, 16f))
