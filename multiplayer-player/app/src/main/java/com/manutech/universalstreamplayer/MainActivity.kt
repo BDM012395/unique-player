@@ -2616,14 +2616,23 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF0D1424.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1A2541.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  LIBRARY"
+            textSize = 10f; setTextColor(0xFFB69BFF.toInt())
+            letterSpacing = 0.12f
+            setPadding(dp(4), dp(3), dp(4), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = category.uppercase()
-            textSize = 18f; setTextColor(0xFFFFFFFF.toInt())
+            textSize = 21f; setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(dp(4), dp(4), dp(4), dp(12))
+            setPadding(dp(4), 0, dp(4), dp(13))
         })
         if (entries.isEmpty()) {
             root.addView(TextView(this).apply {
@@ -2657,6 +2666,7 @@ private fun showAddLinkDialog() {
                     background = android.graphics.drawable.GradientDrawable().apply {
                         setColor(0xFF202B45.toInt())
                         cornerRadius = dp(13).toFloat()
+                        setStroke(dp(1), 0x665C75A8)
                     }
                     contentDescription = entry.title + " poster"
                 }
@@ -2710,7 +2720,8 @@ private fun showAddLinkDialog() {
                     text = entry.title; textSize = 13f; setTextColor(0xFFFFFFFF.toInt())
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(3), dp(7), dp(3), 0)
+                    setPadding(dp(3), dp(9), dp(3), 0)
+                    setLineSpacing(dp(1).toFloat(), 1f)
                 })
                 val episodeLabel = if (entry.season.isNotBlank() || entry.episode.isNotBlank()) {
                     listOf(
