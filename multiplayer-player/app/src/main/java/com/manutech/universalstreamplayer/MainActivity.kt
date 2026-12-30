@@ -3076,7 +3076,7 @@ private fun showAddLinkDialog() {
         }
         val input = EditText(this).apply {
             hint = "Search movies, series, sports, channels…"
-            singleLine = true
+            setSingleLine(true)
             inputType = android.text.InputType.TYPE_CLASS_TEXT
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF8D9AB8.toInt())
