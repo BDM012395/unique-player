@@ -2423,7 +2423,7 @@ private fun showAddLinkDialog() {
                     isFocusable = true
                     setOnClickListener {
                         dialog.dismiss()
-                        showRemoteSeriesEpisodes(seriesName, seasonName, seasonEntries)
+                        showRemoteSeriesEpisodes(seriesName, seasonName, seasonEntries, seriesEntries)
                     }
                 }
                 card.addView(TextView(this).apply {
@@ -2473,7 +2473,8 @@ private fun showAddLinkDialog() {
     private fun showRemoteSeriesEpisodes(
         seriesName: String,
         seasonName: String,
-        seasonEntries: List<RemoteMediaEntry>
+        seasonEntries: List<RemoteMediaEntry>,
+        allSeriesEntries: List<RemoteMediaEntry>
     ) {
         val episodes = seasonEntries.sortedWith(
             compareBy<RemoteMediaEntry> { it.episode.toIntOrNull() ?: Int.MAX_VALUE }
@@ -2556,7 +2557,7 @@ private fun showAddLinkDialog() {
             text = "BACK TO SEASONS"
             setOnClickListener {
                 dialog.dismiss()
-                showRemoteSeriesSeasons(seriesName, seasonEntries)
+                showRemoteSeriesSeasons(seriesName, allSeriesEntries)
             }
         }, LinearLayout.LayoutParams(-1, -2))
         dialog.setContentView(root)
