@@ -2137,7 +2137,7 @@ private fun showAddLinkDialog() {
         val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
         host.removeAllViews()
         val groups = listOf(
-            "Continue Watching" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
+            "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
                 RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
             },
             "Popular Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
@@ -2170,7 +2170,7 @@ private fun showAddLinkDialog() {
                 setPadding(dpHome(8), dpHome(8), 0, dpHome(8))
                 setOnClickListener {
                     when (heading) {
-                        "Continue Watching" -> showLibrary(null)
+                        "My Library" -> showLibrary(null)
                         "Popular Movies" -> showRemoteMediaGrid("Movies")
                         "Popular Series" -> showRemoteMediaGrid("Series")
                         else -> {
