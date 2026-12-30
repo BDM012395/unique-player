@@ -1729,7 +1729,10 @@ private fun showAddLinkDialog() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
                     setPadding(dp(10), dp(8), dp(10), dp(8))
-                    setBackgroundColor(0xFF1B2635.toInt())
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0xFF1D2B45.toInt(), 0xFF121D31.toInt())
+                    ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), 0x334C6A9C) }
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -1741,7 +1744,9 @@ private fun showAddLinkDialog() {
                     val artwork = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(dp(3), dp(3), dp(3), dp(3))
-                        setBackgroundColor(0xFF2A3A50.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF263653.toInt()); cornerRadius = dp(11).toFloat()
+                        }
                         contentDescription = entry.title + " logo"
                         tag = entry.logo
                     }
@@ -1788,8 +1793,10 @@ private fun showAddLinkDialog() {
                         text = categoryEmoji(entry.category.removePrefix("IPTV: "))
                         textSize = 23f
                         gravity = android.view.Gravity.CENTER
-                        setTextColor(-1)
-                        setBackgroundColor(0xFF2A3A50.toInt())
+                        setTextColor(0xFF9CEBFA.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF263653.toInt()); cornerRadius = dp(11).toFloat()
+                        }
                     }
                     channelRow.addView(artwork, LinearLayout.LayoutParams(dp(52), dp(46)))
                 }
@@ -1826,8 +1833,12 @@ private fun showAddLinkDialog() {
                 val child = categoryRow.getChildAt(index)
                 if (child is TextView) {
                     val selected = child.tag == category
-                    child.setTextColor(if (selected) 0xFF07150F.toInt() else -1)
-                    child.setBackgroundColor(if (selected) 0xFFB66BFF.toInt() else 0xFF293849.toInt())
+                    child.setTextColor(if (selected) 0xFF07111F.toInt() else 0xFFDCE7F7.toInt())
+                    child.background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        if (selected) intArrayOf(0xFFB66BFF.toInt(), 0xFF6B65F5.toInt())
+                        else intArrayOf(0xFF263653.toInt(), 0xFF192840.toInt())
+                    ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), if (selected) 0xFFBCA2FF.toInt() else 0x445C79A8) }
                 }
             }
         }
@@ -1897,7 +1908,10 @@ private fun showAddLinkDialog() {
                     gravity = android.view.Gravity.CENTER
                     setPadding(dp(14), dp(10), dp(14), dp(10))
                     setTextColor(-1)
-                    setBackgroundColor(0xFF293849.toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF263653.toInt()); cornerRadius = dp(18).toFloat()
+                        setStroke(dp(1), 0x445C79A8)
+                    }
                     setOnClickListener { showCategory(category) }
                 }, LinearLayout.LayoutParams(-2, -2).apply {
                     setMargins(dp(4), 0, dp(4), 0)
