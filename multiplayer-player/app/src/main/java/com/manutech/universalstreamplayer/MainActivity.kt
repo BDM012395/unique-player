@@ -478,7 +478,12 @@ class MainActivity : AppCompatActivity() {
             text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
-        item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
+        item("Home", "Back to the main screen") { returnToHomeAndClosePlayer() }
+        item("Local files", "Browse saved local media") { showLibrary(null) }
+        item("Import M3U playlist", "Add a local or online IPTV playlist") {
+            playlistPicker.launch(arrayOf("audio/x-mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegURL", "text/plain", "*/*"))
+        }
+        item("DRM settings", "Configure authorized playback licenses") { showDrmSettings() }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
             startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
         }
@@ -4614,48 +4619,47 @@ private fun showAddLinkDialog() {
         }
     }
 
+    /**
+     * Playback is a temporary full-screen task, not a destination in the app's
+     * browsing stack. Closing it always tears down the player and restores Home.
+     */
+    private fun returnToHomeAndClosePlayer() {
+        synchronized(this) { playbackRequestGeneration++ }
+        movieAdHandler.removeCallbacks(movieAdTick)
+        resetMovieMidRollTimer(false)
+        player?.let { exo ->
+            exo.playWhenReady = false
+            exo.stop()
+            exo.clearMediaItems()
+            exo.release()
+        }
+        player = null
+        pv.player = null
+        playerContainer.visibility = View.GONE
+        backgroundAudioOnly = false
+        playerControlsLocked = false
+        isExternalPlayerOnly = false
+        if (isIptvScreen) closeIptvScreen()
+        rootScroll.visibility = View.VISIBLE
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
+        status.visibility = View.VISIBLE
+        status.text = "Ready"
+        setIntent(android.content.Intent(this, MainActivity::class.java).apply {
+            action = android.content.Intent.ACTION_MAIN
+        })
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
-            isFullscreen -> exitFullscreen()
-            // A second Back from the player returns to the exact browsing screen.
-            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 -> {
-                player?.let { exo ->
-                    exo.playWhenReady = false
-                    exo.stop()
-                    exo.clearMediaItems()
-                    exo.release()
-                }
-                player = null
-                pv.player = null
-                playerContainer.visibility = View.GONE
-                status.visibility = View.VISIBLE
-                status.text = "Ready"
+            // One Back closes playback completely, even if it was launched from IPTV.
+            isFullscreen -> {
+                exitFullscreen()
+                returnToHomeAndClosePlayer()
             }
-            // Handle the external link before the IPTV screen. When an external
-            // stream is opened over IPTV, the IPTV screen is still attached;
-            // closing it here used to discard the user's channel list view.
-            isExternalPlayerOnly -> {
-                player?.let { exo ->
-                    exo.playWhenReady = false
-                    exo.stop()
-                    exo.clearMediaItems()
-                }
-                // Always rebuild the saved IPTV screen after returning from a shared link.
-                closeIptvScreen()
-                isExternalPlayerOnly = false
-                loadLocalLibrary()
-                showIptvCategories()
-                val hasOwnOnlinePlaylist = libraryEntries.any {
-                    it.category.startsWith("IPTV: ") && it.source in setOf("remote_base", "india_base", "user")
-                }
-                if (!hasOwnOnlinePlaylist) refreshOnlineIptvPlaylist(force = true)
-                // Clear VIEW/SEND data so the previous external stream cannot relaunch.
-                setIntent(android.content.Intent(this, MainActivity::class.java).apply {
-                    action = android.content.Intent.ACTION_MAIN
-                })
-                status.text = "Ready"
-            }
+            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 ->
+                returnToHomeAndClosePlayer()
+            isExternalPlayerOnly -> returnToHomeAndClosePlayer()
             isIptvScreen -> closeIptvScreen()
             else -> super.onBackPressed()
         }
