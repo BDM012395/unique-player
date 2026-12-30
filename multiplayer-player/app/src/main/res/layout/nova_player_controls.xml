@@ -1,4 +1,5 @@
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:id="@id/exo_controller"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -19,7 +20,7 @@
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_gravity="bottom" android:orientation="vertical" android:background="#E6081020" android:paddingStart="13dp" android:paddingEnd="13dp" android:paddingTop="9dp" android:paddingBottom="10dp">
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center_vertical">
             <TextView android:id="@id/exo_position" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#DDE8FF" android:textSize="11sp" android:textStyle="bold" android:text="00:00"/>
-            <androidx.media3.ui.DefaultTimeBar android:id="@id/exo_progress" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" android:played_color="#A855F7" android:buffered_color="#5C4B76" android:unplayed_color="#4A5368" android:scrubber_color="#43D9F2"/>
+            <androidx.media3.ui.DefaultTimeBar android:id="@id/exo_progress" android:layout_width="0dp" android:layout_height="34dp" android:layout_weight="1" app:played_color="#A855F7" app:buffered_color="#5C4B76" app:unplayed_color="#4A5368" app:scrubber_color="#43D9F2"/>
             <TextView android:id="@id/exo_duration" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#DDE8FF" android:textSize="11sp" android:textStyle="bold" android:text="00:00"/>
         </LinearLayout>
         <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal" android:gravity="center" android:paddingTop="5dp">
