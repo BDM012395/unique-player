@@ -1,5 +1,6 @@
 name: Build MultiPlayer Signed Release
 # v1.1.9 (versionCode 20): content-first home and crown/play branding; preserves app identity, signing configuration, and Start.io ads.
+# Re-trigger signed release workflow after merging the approved MultiPlayer update.
 
 on:
   workflow_dispatch:
