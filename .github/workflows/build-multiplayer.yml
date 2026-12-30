@@ -42,7 +42,7 @@ jobs:
           grep -Eq 'versionCode = 21' multiplayer-player/app/build.gradle.kts
           grep -Eq 'versionName = "1.2.0"' multiplayer-player/app/build.gradle.kts
           grep -Eq '"version": "1.2.0"' multiplayer-latest.json
-          grep -Eq '"versionCode": 20' multiplayer-latest.json
+          grep -Eq '"versionCode": 21' multiplayer-latest.json
           grep -Fq 'multiplayer-v1.2.0/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
