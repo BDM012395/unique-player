@@ -157,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         playerContainer = findViewById(R.id.player_container)
         pv = findViewById(R.id.player_view)
         setupInlineContentSearch()
+        installBottomNavigation()
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
         pv.setControllerHideOnTouch(true)
@@ -237,7 +238,7 @@ class MainActivity : AppCompatActivity() {
         }
         loadLocalLibrary()
         loadCachedMediaCatalog()
-        refreshRemoteMediaCatalog()
+        refreshRemoteMediaCatalog { renderHomeCatalogRows() }
         // Stream health is checked centrally against online source playlists, never against phone library entries.
         // Stop any older periodic refresh previously scheduled by an installed version.
         androidx.work.WorkManager.getInstance(applicationContext).apply {
@@ -951,7 +952,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(android.graphics.Color.rgb(5, 13, 37))
             isClickable = true
         }
-        splash.addView(ImageView(this).apply { setImageResource(R.drawable.nova_logo); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dpSplash(148), dpSplash(148)))
+        splash.addView(ImageView(this).apply { setImageResource(R.drawable.multiplayer_crown_logo); scaleType = ImageView.ScaleType.FIT_CENTER }, LinearLayout.LayoutParams(dpSplash(148), dpSplash(148)))
         splash.addView(TextView(this).apply { text = "MULTIPLAYER"; textSize = 25f; letterSpacing = 0.10f; gravity = android.view.Gravity.CENTER; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1); setPadding(0, dpSplash(22), 0, dpSplash(10)) })
         val made = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER }
         made.addView(TextView(this).apply { text = "MADE WITH "; textSize = 13f; setTextColor(0xFFE7EDF9.toInt()) })
@@ -1663,7 +1664,7 @@ private fun showAddLinkDialog() {
             setBackgroundColor(0xFF121A2B.toInt())
         }
         header.addView(TextView(this).apply {
-            text = "NOVA  •  LIVE TV"
+            text = "MULTIPLAYER  •  LIVE TV"
             textSize = 18f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(-1)
@@ -2126,9 +2127,146 @@ private fun showAddLinkDialog() {
             } catch (_: Exception) {
                 // Keep the last known-good catalog when the API is temporarily unavailable.
                 // The caller may update dialogs/views, so always invoke it on the UI thread.
-                runOnUiThread { onComplete?.invoke() }
+                runOnUiThread { renderHomeCatalogRows(); onComplete?.invoke() }
             }
         }.start()
+    }
+
+
+    private fun renderHomeCatalogRows() {
+        val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
+        host.removeAllViews()
+        val groups = listOf(
+            "Continue Watching" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
+                RemoteMediaEntry("local-" + it.uri.hashCode(), it.title, it.category, it.uri, it.language, it.uri, it.isPlaylist, it.logo)
+            },
+            "Popular Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
+            "Popular Series" to remoteMediaEntries.filter { it.category == "Series" }.take(12),
+            "Live TV & Sports" to (remoteMediaEntries.filter { it.category == "Live TV & Sports" } +
+                libraryEntries.filter { it.category == "Live Sports" }.map {
+                    RemoteMediaEntry("live-" + it.uri.hashCode(), it.title, "Live TV & Sports", it.uri, it.language, it.uri, it.isPlaylist, it.logo)
+                }).distinctBy { it.playbackValue }.take(12)
+        )
+        val density = resources.displayMetrics.density
+        fun dpHome(v: Int) = (v * density).toInt()
+        groups.forEach { (heading, entries) ->
+            if (entries.isEmpty()) return@forEach
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dpHome(12), 0, dpHome(8))
+            }
+            titleRow.addView(TextView(this).apply {
+                text = heading
+                textSize = 18f
+                setTextColor(android.graphics.Color.WHITE)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(TextView(this).apply {
+                text = "SEE ALL  ›"
+                textSize = 10f
+                letterSpacing = .08f
+                setTextColor(0xFFFFC94A.toInt())
+                setPadding(dpHome(8), dpHome(8), 0, dpHome(8))
+                setOnClickListener {
+                    when (heading) {
+                        "Continue Watching" -> showLibrary(null)
+                        "Popular Movies" -> showRemoteMediaGrid("Movies")
+                        "Popular Series" -> showRemoteMediaGrid("Series")
+                        else -> {
+                            refreshRemoteMediaCatalog { showRemoteMediaGrid("Live TV & Sports") }
+                        }
+                    }
+                }
+            })
+            host.addView(titleRow)
+            val strip = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            entries.forEach { entry ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dpHome(4), dpHome(4), dpHome(10), dpHome(5))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        if (entry.id.startsWith("local-")) playSavedStream(entry.playbackValue, entry.title)
+                        else showRemoteMediaDetails(entry)
+                    }
+                }
+                val poster = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dpHome(116), dpHome(164))
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF20283A.toInt())
+                        cornerRadius = dpHome(10).toFloat()
+                    }
+                    contentDescription = entry.title
+                }
+                card.addView(poster)
+                if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(poster, entry.posterUrl, 164)
+                else poster.setImageResource(R.drawable.multiplayer_crown_logo)
+                card.addView(TextView(this).apply {
+                    text = entry.title
+                    textSize = 11f
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(0xFFF3F5FA.toInt())
+                    setPadding(dpHome(2), dpHome(5), dpHome(2), 0)
+                }, LinearLayout.LayoutParams(dpHome(116), -2))
+                row.addView(card)
+            }
+            strip.addView(row)
+            host.addView(strip)
+        }
+        if (host.childCount == 0) {
+            host.addView(TextView(this).apply {
+                text = "Your movie, series and live catalog will appear here when the online catalog is available. Use Add Link or Import to build your personal library."
+                textSize = 13f
+                setTextColor(0xFF9AA8BD.toInt())
+                setPadding(0, dpHome(14), 0, dpHome(14))
+            })
+        }
+    }
+
+    private fun installBottomNavigation() {
+        val nav = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(8), dp(7), dp(8), dp(7))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xF20B1020.toInt())
+                setStroke(dp(1), 0xFF28344C.toInt())
+            }
+            elevation = dp(16).toFloat()
+        }
+        fun item(label: String, glyph: String, action: () -> Unit) {
+            nav.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(12), dp(2), dp(12), dp(2))
+                addView(TextView(this@MainActivity).apply {
+                    text = glyph
+                    textSize = 19f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(0xFFFFC94A.toInt())
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 10f
+                    setTextColor(0xFFE4E9F3.toInt())
+                })
+                setOnClickListener { action() }
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+        item("Home", "⌂") { rootScroll.visibility = View.VISIBLE; rootScroll.smoothScrollTo(0, 0) }
+        item("Library", "▣") { showLibrary(null) }
+        item("Settings", "⚙") { startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java)) }
+        rootFrame.addView(nav, FrameLayout.LayoutParams(-1, dp(58), android.view.Gravity.BOTTOM))
     }
 
     private fun loadCachedMediaCatalog() {
