@@ -1684,11 +1684,8 @@ private fun showAddLinkDialog() {
             setPadding(dp(12), dp(8), dp(8), dp(8))
             contentDescription = "Return to Home"
             setOnClickListener {
-                player?.let { exo -> exo.pause(); exo.stop(); exo.clearMediaItems() }
-                playerContainer.visibility = View.GONE
-                closeIptvScreen()
-                rootScroll.visibility = View.VISIBLE
-                rootScroll.smoothScrollTo(0, 0)
+                // Close IPTV and fully tear down any channel player before restoring Home.
+                returnToHomeAndClosePlayer()
             }
         })
         screen.addView(header)
@@ -4400,12 +4397,9 @@ private fun showAddLinkDialog() {
             playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             findViewById<TextView>(R.id.player_section_title)?.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
-            // Open selected video directly in the immersive player. Keep the
-            // surface hidden on Home/IPTV until a video is actually selected.
+            // Start video in the embedded player area on Home/IPTV.
+            // Fullscreen is entered only when the user explicitly taps the fullscreen control.
             pv.hideController()
-            if (isVideoMedia) {
-                playerContainer.post { if (!isFinishing && !isDestroyed && player === exo && !isFullscreen) enterFullscreen() }
-            }
             updatePictureInPictureParams()
         }
     }
