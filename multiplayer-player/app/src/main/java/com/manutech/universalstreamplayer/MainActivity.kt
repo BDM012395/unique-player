@@ -2283,9 +2283,22 @@ private fun showAddLinkDialog() {
                 setOnClickListener { action() }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
-        item("Home", "⌂") { rootScroll.visibility = View.VISIBLE; rootScroll.smoothScrollTo(0, 0) }
-        item("Library", "▣") { showLibrary(null) }
-        item("Settings", "⚙") { startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java)) }
+        item("Home", "⌂") {
+            if (isFullscreen) exitFullscreen()
+            returnToHomeAndClosePlayer()
+        }
+        item("Library", "▣") {
+            if (isFullscreen) exitFullscreen()
+            if (isIptvScreen) closeIptvScreen()
+            if (playerContainer.visibility == View.VISIBLE) returnToHomeAndClosePlayer()
+            showLibrary(null)
+        }
+        item("Settings", "⚙") {
+            if (isFullscreen) exitFullscreen()
+            if (isIptvScreen) closeIptvScreen()
+            if (playerContainer.visibility == View.VISIBLE) returnToHomeAndClosePlayer()
+            startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
+        }
         rootFrame.addView(nav, FrameLayout.LayoutParams(-1, dp(58), android.view.Gravity.BOTTOM))
     }
 
