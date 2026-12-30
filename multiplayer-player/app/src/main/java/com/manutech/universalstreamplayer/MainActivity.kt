@@ -2151,6 +2151,58 @@ private fun showAddLinkDialog() {
     private fun renderHomeCatalogRows() {
         val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
         host.removeAllViews()
+        val featured = remoteMediaEntries.filter {
+            it.category == "Movies" || it.category == "Series"
+        }.filter { it.posterUrl.startsWith("https://") || it.posterUrl.startsWith("http://") }
+            .distinctBy { it.id }.take(10)
+        if (featured.isNotEmpty()) {
+            val density = resources.displayMetrics.density
+            fun heroDp(value: Int) = (value * density).toInt()
+            host.addView(TextView(this).apply {
+                text = "LATEST & POPULAR"
+                textSize = 12f
+                letterSpacing = 0.10f
+                setTextColor(0xFFDDE5FF.toInt())
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setPadding(0, heroDp(10), 0, heroDp(8))
+            })
+            val heroScroll = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false
+                clipToPadding = false
+            }
+            val heroRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            featured.forEach { entry ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(heroDp(3), heroDp(3), heroDp(10), heroDp(7))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { showRemoteMediaDetails(entry) }
+                }
+                val poster = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(heroDp(190), heroDp(270))
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF20283A.toInt())
+                        cornerRadius = heroDp(12).toFloat()
+                    }
+                    contentDescription = entry.title
+                }
+                card.addView(poster)
+                loadRemoteSeriesPoster(poster, entry.posterUrl, 270)
+                card.addView(TextView(this).apply {
+                    text = entry.title
+                    textSize = 12f
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(0xFFF3F5FA.toInt())
+                    setPadding(heroDp(2), heroDp(5), heroDp(2), 0)
+                }, LinearLayout.LayoutParams(heroDp(190), -2))
+                heroRow.addView(card)
+            }
+            heroScroll.addView(heroRow)
+            host.addView(heroScroll)
+        }
         val groups = listOf(
             "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
                 RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
