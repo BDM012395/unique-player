@@ -86,76 +86,6 @@
                     android:textSize="22sp" />
             </LinearLayout>
 
-            <!-- Cinematic welcome panel -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_multiplayer_premium_panel"
-                android:orientation="vertical"
-                android:padding="18dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:background="@drawable/bg_multiplayer_tile"
-                    android:paddingStart="11dp"
-                    android:paddingEnd="11dp"
-                    android:paddingTop="5dp"
-                    android:paddingBottom="5dp"
-                    android:text="✦  ALL YOUR ENTERTAINMENT"
-                    android:textColor="#D6C5FF"
-                    android:textSize="9sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:text="Press play.\nEscape reality."
-                    android:textColor="#FFFFFF"
-                    android:textSize="27sp"
-                    android:textStyle="bold"
-                    android:lineSpacingExtra="1dp" />
-
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:text="Movies, series, live sports and your own streams — all in one place."
-                    android:textColor="#B8C3DD"
-                    android:textSize="12sp" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="15dp"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_multiplayer_primary"
-                        android:paddingStart="17dp"
-                        android:paddingEnd="17dp"
-                        android:paddingTop="9dp"
-                        android:paddingBottom="9dp"
-                        android:text="▶  READY TO PLAY"
-                        android:textColor="#FFFFFF"
-                        android:textSize="11sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="12dp"
-                        android:text="ONE PLAYER. EVERY SCREEN."
-                        android:textColor="#9EACD0"
-                        android:textSize="8sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-            </LinearLayout>
-
             <!-- Player remains in its original position and keeps Media3 controls -->
             <TextView
                 android:layout_width="match_parent"
@@ -172,6 +102,7 @@
                 android:id="@+id/player_container"
                 android:layout_width="match_parent"
                 android:layout_height="220dp"
+                android:visibility="gone"
                 android:background="#000000">
 
                 <androidx.media3.ui.PlayerView
@@ -307,6 +238,13 @@
                 android:textColor="#E6DCFF"
                 android:textSize="13sp"
                 android:textStyle="bold" />
+
+            <LinearLayout
+                android:id="@+id/home_catalog_sections"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:layout_marginTop="18dp" />
 
             <!-- Personal library actions remain available -->
             <TextView
