@@ -1,7 +1,7 @@
 {
-  "version": "1.1.7",
-  "versionCode": 18,
+  "version": "1.1.8",
+  "versionCode": 19,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.7/app-release.apk",
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.8/app-release.apk",
   "releaseNotes": "Chrome-based APK update flow with visible download progress and a faster lightweight update check. Preserves the existing app identity, signing configuration, and Start.io ad integration."
 }
