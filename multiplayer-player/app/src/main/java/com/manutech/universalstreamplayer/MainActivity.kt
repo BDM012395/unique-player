@@ -2303,8 +2303,11 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF0D1424.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1A2541.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
             text = "SERIES"
@@ -2417,7 +2420,10 @@ private fun showAddLinkDialog() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
                     setPadding(dp(14), dp(15), dp(12), dp(15))
-                    setBackgroundColor(0xFF19243A.toInt())
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0xFF202F4D.toInt(), 0xFF151F36.toInt())
+                    ).apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), 0x444D70A8) }
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -2507,7 +2513,10 @@ private fun showAddLinkDialog() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(8), dp(8), dp(10), dp(8))
-                setBackgroundColor(0xFF19243A.toInt())
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xFF202F4D.toInt(), 0xFF151F36.toInt())
+                ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), 0x444D70A8) }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -2729,7 +2738,10 @@ private fun showAddLinkDialog() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(14))
-            setBackgroundColor(0xFF0D1424.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF18243D.toInt(), 0xFF0A1121.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         content.addView(TextView(this).apply {
             text = entry.title
@@ -2741,7 +2753,10 @@ private fun showAddLinkDialog() {
         val poster = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, dp(250))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(0xFF19243A.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF202E49.toInt()); cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), 0x665B6C9B)
+            }
             setImageResource(R.drawable.nova_logo)
             contentDescription = entry.title + " poster"
         }
