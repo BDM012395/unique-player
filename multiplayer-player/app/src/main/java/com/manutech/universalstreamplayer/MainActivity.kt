@@ -262,6 +262,7 @@ class MainActivity : AppCompatActivity() {
         }
         findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
+        findViewById<ImageButton>(R.id.home_search_button).setOnClickListener { showContentSearchDialog() }
         handleIncomingVideoIntent(intent)
         // The app reads only the centrally verified online IPTV catalog.
         checkOnlineCatalogUpdates()
@@ -4650,12 +4651,15 @@ private fun showAddLinkDialog() {
         }
         player = null
         pv.player = null
+        // Restore the Home hierarchy first. closeIptvScreen() makes its children
+        // visible while reattaching rootScroll, so player visibility must be finalized
+        // after that restoration or the released PlayerView reappears as a black tile.
+        if (isIptvScreen) closeIptvScreen()
         playerContainer.visibility = View.GONE
         findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
         backgroundAudioOnly = false
         playerControlsLocked = false
         isExternalPlayerOnly = false
-        if (isIptvScreen) closeIptvScreen()
         rootScroll.visibility = View.VISIBLE
         rootScroll.post { rootScroll.scrollTo(0, 0) }
         status.visibility = View.VISIBLE
