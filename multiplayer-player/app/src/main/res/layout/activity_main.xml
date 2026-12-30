@@ -90,8 +90,10 @@
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:id="@+id/player_section_title"
                 android:layout_marginTop="20dp"
                 android:layout_marginBottom="9dp"
+                android:visibility="gone"
                 android:text="NOW PLAYING"
                 android:textColor="#DDE5FF"
                 android:textSize="12sp"
