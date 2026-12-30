@@ -2427,12 +2427,22 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(12))
-            setBackgroundColor(0xFF0D1424.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  SERIES"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(0xFFB69BFF.toInt())
+            setPadding(dp(3), dp(2), dp(3), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = seriesName
-            textSize = 19f
+            textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(3), dp(3), dp(5))
@@ -2525,12 +2535,22 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF0D1424.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  EPISODES"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(0xFFB69BFF.toInt())
+            setPadding(dp(3), dp(2), dp(3), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = seriesName
-            textSize = 18f
+            textSize = 19f
             setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(3), dp(3), dp(2))
@@ -2563,7 +2583,12 @@ private fun showAddLinkDialog() {
             }
             val thumbnail = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(104), dp(66))
-                setBackgroundColor(0xFF202B45.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF202B45.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x665C75A8)
+                }
+                clipToOutline = true
                 contentDescription = "$episodeTitle thumbnail"
             }
             loadRemoteSeriesPoster(thumbnail, entry.posterUrl, 66)
