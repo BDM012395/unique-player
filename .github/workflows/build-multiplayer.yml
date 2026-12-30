@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.2.3 (versionCode 23): content-first home and crown/play branding; preserves app identity, signing configuration, and Start.io ads.
+# v1.2.3 (versionCode 24): fixes IPTV Home return and keeps first playback inline; preserves app identity, signing configuration, and Start.io ads.
 # Re-trigger signed release workflow after merging the approved MultiPlayer update.
 
 on:
@@ -126,4 +126,4 @@ jobs:
           prerelease: false
           overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.2.3 signed Android release. Includes a content-first home redesign and crown/play branding while preserving app identity, signing configuration, playback integrations and Start.io ads."
+          body: "MultiPlayer v1.2.3 signed Android release. Fixes IPTV return-to-Home cleanup and keeps first video playback embedded until the user explicitly selects fullscreen. Preserves app identity, signing configuration, playback integrations and Start.io ads."
