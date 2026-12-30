@@ -27,14 +27,14 @@ class PlayerSettingsActivity : AppCompatActivity() {
 
     private fun shell(title: String, subtitle: String? = null) {
         pageTitle = title
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF0B1423.toInt()) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(20), dp(20), dp(16)) }
-        header.addView(text("‹   Settings", 15f, 0xFF54D69B.toInt()).apply {
+        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF070B16.toInt()) }
+        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(20)) }
+        header.addView(text("‹   Settings", 15f, 0xFF43D9F2.toInt()).apply {
             setPadding(0, 0, 0, dp(16)); isClickable = true
             setOnClickListener { if (title == "Settings") finish() else showHome() }
         })
         header.addView(text(title, 24f))
-        if (subtitle != null) header.addView(text(subtitle, 13f, 0xFFAAB6C7.toInt()).apply { setPadding(0, dp(7), 0, 0) })
+        if (subtitle != null) header.addView(text(subtitle, 13f, 0xFF9EACCB.toInt()).apply { setPadding(0, dp(7), 0, 0) })
         root.addView(header)
         val scroll = ScrollView(this)
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
@@ -44,11 +44,11 @@ class PlayerSettingsActivity : AppCompatActivity() {
     private fun row(title: String, detail: String, action: () -> Unit = {}) {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(15))
-            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF172438.toInt()); cornerRadius = dp(13).toFloat() }
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF151F35.toInt()); cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0xFF344267.toInt()) }
             isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
         item.addView(text(title, 16f))
-        item.addView(text(detail, 12f, 0xFFACB9CA.toInt()).apply { setPadding(0, dp(5), 0, 0) })
+        item.addView(text(detail, 12f, 0xFFB8C5E0.toInt()).apply { setPadding(0, dp(5), 0, 0) })
         page.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
