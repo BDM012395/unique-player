@@ -246,13 +246,6 @@ class MainActivity : AppCompatActivity() {
             // Stop any periodic phone-library health checker left by an older APK.
             cancelUniqueWork("universal_player_link_health_check")
         }
-        findViewById<Button>(R.id.add_link_button).setOnClickListener { showAddLinkDialog() }
-        findViewById<Button>(R.id.import_playlist_button).setOnClickListener {
-            playlistPicker.launch(arrayOf("audio/x-mpegurl","application/vnd.apple.mpegurl","application/x-mpegURL","text/plain","*/*"))
-        }
-        findViewById<Button>(R.id.import_file_button).setOnClickListener {
-            mediaPicker.launch(arrayOf("video/*","audio/*"))
-        }
         findViewById<Button>(R.id.live_sports_button).setOnClickListener {
             status.text = "Live TV & Sports कैटलॉग लोड हो रहा है…"
             refreshRemoteMediaCatalog {
@@ -270,7 +263,6 @@ class MainActivity : AppCompatActivity() {
             showStartIoInterstitial()
         }
         findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
-        findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
         handleIncomingVideoIntent(intent)
         // The app reads only the centrally verified online IPTV catalog.
@@ -479,7 +471,11 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
         item("Home", "Back to the main screen") { returnToHomeAndClosePlayer() }
+        item("Add stream link", "Open a direct media URL") { showAddLinkDialog() }
         item("Local files", "Browse saved local media") { showLibrary(null) }
+        item("Import local media", "Choose video or audio files from this device") {
+            mediaPicker.launch(arrayOf("video/*", "audio/*"))
+        }
         item("Import M3U playlist", "Add a local or online IPTV playlist") {
             playlistPicker.launch(arrayOf("audio/x-mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegURL", "text/plain", "*/*"))
         }
