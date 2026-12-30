@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.1.8: opens APK updates directly in Chrome and uses a faster raw manifest check; preserves app identity, signing configuration, and Start.io ads.
+# v1.1.8 (versionCode 19): opens APK updates directly in Chrome and uses a faster raw manifest check; preserves app identity, signing configuration, and Start.io ads.
 
 on:
   workflow_dispatch:
