@@ -8,6 +8,11 @@ on:
     paths:
       - "multiplayer-player/**"
       - ".github/workflows/build-multiplayer.yml"
+  pull_request:
+    branches: [multiplayer]
+    paths:
+      - "multiplayer-player/**"
+      - ".github/workflows/build-multiplayer.yml"
 
 permissions:
   contents: write
@@ -51,6 +56,7 @@ jobs:
           gradle-version: "8.11.1"
 
       - name: Configure the existing UNIQUE PLAYER release signing key
+        if: github.event_name != 'pull_request'
         env:
           UNIQUE_KEYSTORE_BASE64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
           UNIQUE_KEYSTORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
@@ -73,15 +79,22 @@ jobs:
         working-directory: multiplayer-player
         run: gradle --no-daemon clean assembleRelease
 
+      - name: Confirm PR release APK compiled
+        if: github.event_name == 'pull_request'
+        run: test -s multiplayer-player/app/build/outputs/apk/release/app-release.apk
+
       - name: Set up Android SDK
+        if: github.event_name != 'pull_request'
         uses: android-actions/setup-android@v4
 
       - name: Install Android SDK verification tools
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           sdkmanager "platforms;android-36" "build-tools;35.0.0"
 
       - name: Verify signed release APK
+        if: github.event_name != 'pull_request'
         run: |
           set -euo pipefail
           APK="multiplayer-player/app/build/outputs/apk/release/app-release.apk"
@@ -92,6 +105,7 @@ jobs:
           sha256sum "$APK"
 
       - name: Upload signed release APK artifact
+        if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: MULTIPLAYER-SIGNED-RELEASE-APK
@@ -99,6 +113,7 @@ jobs:
           retention-days: 90
 
       - name: Publish installable MultiPlayer release
+        if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: multiplayer-v1.1.5
