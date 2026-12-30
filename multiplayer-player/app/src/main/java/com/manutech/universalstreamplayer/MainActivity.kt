@@ -2160,14 +2160,6 @@ private fun showAddLinkDialog() {
         if (featured.isNotEmpty()) {
             val density = resources.displayMetrics.density
             fun heroDp(value: Int) = (value * density).toInt()
-            featuredHost?.addView(TextView(this).apply {
-                text = "LATEST & POPULAR"
-                textSize = 12f
-                letterSpacing = 0.10f
-                setTextColor(0xFFDDE5FF.toInt())
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setPadding(0, heroDp(10), 0, heroDp(8))
-            })
             val heroRow = featuredHost
             if (heroRow != null) featured.forEach { entry ->
                 val card = LinearLayout(this).apply {
