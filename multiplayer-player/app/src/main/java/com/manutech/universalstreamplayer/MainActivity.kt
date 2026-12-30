@@ -2138,13 +2138,13 @@ private fun showAddLinkDialog() {
         host.removeAllViews()
         val groups = listOf(
             "Continue Watching" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
-                RemoteMediaEntry("local-" + it.uri.hashCode(), it.title, it.category, it.uri, it.language, it.uri, it.isPlaylist, it.logo)
+                RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
             },
             "Popular Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
             "Popular Series" to remoteMediaEntries.filter { it.category == "Series" }.take(12),
             "Live TV & Sports" to (remoteMediaEntries.filter { it.category == "Live TV & Sports" } +
                 libraryEntries.filter { it.category == "Live Sports" }.map {
-                    RemoteMediaEntry("live-" + it.uri.hashCode(), it.title, "Live TV & Sports", it.uri, it.language, it.uri, it.isPlaylist, it.logo)
+                    RemoteMediaEntry(id = "live-" + it.uri.hashCode(), title = it.title, category = "Live TV & Sports", streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
                 }).distinctBy { it.playbackValue }.take(12)
         )
         val density = resources.displayMetrics.density
