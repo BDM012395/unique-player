@@ -207,7 +207,7 @@
                         android:layout_height="44dp"
                         android:layout_marginEnd="7dp"
                         android:background="@drawable/bg_multiplayer_tile"
-                        android:text="⚡ Live TV & Sports"
+                        android:text="⚡ Live TV &amp; Sports"
                         android:textAllCaps="false"
                         android:textColor="#FFFFFF"
                         android:textSize="12sp" />
