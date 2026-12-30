@@ -25,6 +25,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
@@ -89,6 +90,13 @@ class WebBrowserActivity : AppCompatActivity() {
 
         pageHost = FrameLayout(this)
         root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        val pageProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(174, 112, 255))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(31, 43, 65))
+            visibility = View.GONE
+        }
         setContentView(root)
 
         web = WebView(this)
@@ -233,9 +241,12 @@ class WebBrowserActivity : AppCompatActivity() {
             override fun onProgressChanged(view: WebView, progress: Int) {
                 super.onProgressChanged(view, progress)
                 title = if (progress < 100) "Web Browser • $progress%" else "Web Browser"
+                pageProgress.progress = progress
+                pageProgress.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
             }
         }
         pageHost.addView(web, FrameLayout.LayoutParams(-1, -1))
+        pageHost.addView(pageProgress, FrameLayout.LayoutParams(-1, dp(3), Gravity.TOP))
         val homePage = "https://prmovies.rentals/"
         address.setText(homePage)
         web.loadUrl(homePage)
