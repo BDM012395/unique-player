@@ -156,7 +156,6 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(rootScroll)
         playerContainer = findViewById(R.id.player_container)
         pv = findViewById(R.id.player_view)
-        setupInlineContentSearch()
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
         pv.setControllerHideOnTouch(true)
@@ -470,6 +469,7 @@ class MainActivity : AppCompatActivity() {
             setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
         item("Home", "Back to the main screen") { returnToHomeAndClosePlayer() }
+        item("Search", "Find movies, series, sports and channels") { showContentSearchDialog() }
         item("Add stream link", "Open a direct media URL") { showAddLinkDialog() }
         item("Local files", "Browse saved local media") { showLibrary(null) }
         item("Import local media", "Choose video or audio files from this device") {
@@ -3028,24 +3028,47 @@ private fun showAddLinkDialog() {
             (resources.displayMetrics.heightPixels * 0.82f).toInt())
     }
 
-    private fun setupInlineContentSearch() {
-        val searchInput = findViewById<EditText>(R.id.content_search_input)
-        // The results panel must never reserve a blank dark block on the home screen.
-        // It is expanded only while the user has entered a non-empty search query.
-        findViewById<ScrollView>(R.id.content_search_scroll).visibility = View.GONE
-        findViewById<LinearLayout>(R.id.content_search_results).removeAllViews()
-        searchInput.addTextChangedListener(object : android.text.TextWatcher {
+    private fun showContentSearchDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setBackgroundColor(0xFF0D1424.toInt())
+        }
+        val input = EditText(this).apply {
+            hint = "Search movies, series, sports, channels…"
+            singleLine = true
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8D9AB8.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF182238.toInt()); cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0x665C68A0)
+            }
+        }
+        val resultsScroll = ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultsScroll.addView(results)
+        panel.addView(input, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(resultsScroll)
+        val dialog = AlertDialog.Builder(this).setTitle("Search your entertainment").setView(panel)
+            .setNegativeButton("CLOSE", null).create()
+        input.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                refreshInlineContentSearch(s?.toString().orEmpty())
+                refreshInlineContentSearch(s?.toString().orEmpty(), resultsScroll, results)
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), (resources.displayMetrics.heightPixels * 0.78f).toInt())
+        input.requestFocus()
     }
 
-    private fun refreshInlineContentSearch(queryText: String) {
-        val scroll = findViewById<ScrollView>(R.id.content_search_scroll)
-        val results = findViewById<LinearLayout>(R.id.content_search_results)
+    private fun refreshInlineContentSearch(queryText: String, scroll: ScrollView, results: LinearLayout) {
         results.removeAllViews()
         val query = queryText.trim()
         if (query.isBlank()) {
