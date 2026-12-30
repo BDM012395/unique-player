@@ -2167,7 +2167,13 @@ private fun showAddLinkDialog() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(17), dp(14), dp(17))
-                setBackgroundColor(0xFF19243A.toInt())
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF202B49.toInt(), 0xFF141E34.toInt())
+                ).apply {
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), 0xFF3A4168.toInt())
+                }
                 isClickable = true
                 isFocusable = true
             }
@@ -2608,7 +2614,14 @@ private fun showAddLinkDialog() {
             entries.forEach { entry ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(5), dp(5), dp(5), dp(10))
+                    setPadding(dp(7), dp(7), dp(7), dp(11))
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xFF1D2943.toInt(), 0xFF111A2D.toInt())
+                    ).apply {
+                        cornerRadius = dp(18).toFloat()
+                        setStroke(dp(1), 0xFF303D60.toInt())
+                    }
                     isClickable = true; isFocusable = true
                     setOnClickListener {
                         dialog.dismiss()
@@ -2618,7 +2631,10 @@ private fun showAddLinkDialog() {
                 val poster = ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(-1, dp(205))
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    setBackgroundColor(0xFF202B45.toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF202B45.toInt())
+                        cornerRadius = dp(13).toFloat()
+                    }
                     contentDescription = entry.title + " poster"
                 }
                 card.addView(poster)
