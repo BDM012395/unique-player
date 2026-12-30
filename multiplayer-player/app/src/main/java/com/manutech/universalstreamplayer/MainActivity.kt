@@ -2140,8 +2140,8 @@ private fun showAddLinkDialog() {
             "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
                 RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
             },
-            "Popular Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
-            "Popular Series" to remoteMediaEntries.filter { it.category == "Series" }.take(12),
+            "Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
+            "Series" to remoteMediaEntries.filter { it.category == "Series" }.take(12),
             "Live TV & Sports" to (remoteMediaEntries.filter { it.category == "Live TV & Sports" } +
                 libraryEntries.filter { it.category == "Live Sports" }.map {
                     RemoteMediaEntry(id = "live-" + it.uri.hashCode(), title = it.title, category = "Live TV & Sports", streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
@@ -2171,8 +2171,8 @@ private fun showAddLinkDialog() {
                 setOnClickListener {
                     when (heading) {
                         "My Library" -> showLibrary(null)
-                        "Popular Movies" -> showRemoteMediaGrid("Movies")
-                        "Popular Series" -> showRemoteMediaGrid("Series")
+                        "Movies" -> showRemoteMediaGrid("Movies")
+                        "Series" -> showRemoteMediaGrid("Series")
                         else -> {
                             refreshRemoteMediaCatalog { showRemoteMediaGrid("Live TV & Sports") }
                         }
@@ -2207,7 +2207,7 @@ private fun showAddLinkDialog() {
                 }
                 card.addView(poster)
                 if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(poster, entry.posterUrl, 164)
-                else poster.setImageResource(R.drawable.multiplayer_crown_logo)
+                else poster.setBackgroundColor(0xFF20283A.toInt())
                 card.addView(TextView(this).apply {
                     text = entry.title
                     textSize = 11f
@@ -2411,7 +2411,7 @@ private fun showAddLinkDialog() {
     }
 
     private fun loadRemoteSeriesPoster(image: ImageView, posterUrl: String, targetHeightDp: Int = 150) {
-        image.setImageResource(R.drawable.nova_logo)
+        image.setBackgroundColor(0xFF20283A.toInt())
         image.scaleType = ImageView.ScaleType.CENTER_CROP
         if (!posterUrl.startsWith("https://") && !posterUrl.startsWith("http://")) {
             image.scaleType = ImageView.ScaleType.CENTER_INSIDE
