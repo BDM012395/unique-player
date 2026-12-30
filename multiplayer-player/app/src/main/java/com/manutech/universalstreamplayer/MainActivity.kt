@@ -438,12 +438,19 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((22 * resources.displayMetrics.density).toInt(), (28 * resources.displayMetrics.density).toInt(), (16 * resources.displayMetrics.density).toInt(), 16)
-            setBackgroundColor(0xFF101B2B.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF17223A.toInt(), 0xFF080F1E.toInt())
+            ).apply { setStroke((1 * resources.displayMetrics.density).toInt(), 0x665C68A0); cornerRadius = (22 * resources.displayMetrics.density) }
         }
         fun item(label: String, detail: String? = null, action: () -> Unit) {
             val block = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(12, 14, 12, 14)
+                setPadding(14, 15, 12, 15)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xFF1B2942.toInt(), 0xFF111B2D.toInt())
+                ).apply { cornerRadius = (15 * resources.displayMetrics.density); setStroke((1 * resources.displayMetrics.density).toInt(), 0x554E6795) }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { drawer.dismiss(); action() }
@@ -453,10 +460,15 @@ class MainActivity : AppCompatActivity() {
                 text = detail; textSize = 12f; setTextColor(0xFF9EADBF.toInt()); setPadding(0, 4, 0, 0)
             })
             panel.addView(block)
-            panel.addView(View(this).apply { setBackgroundColor(0xFF26364A.toInt()) }, LinearLayout.LayoutParams(-1, 1))
+            panel.addView(View(this).apply { setBackgroundColor(0xFF283552.toInt()) }, LinearLayout.LayoutParams(-1, 1))
         }
         panel.addView(TextView(this).apply {
-            text = "MULTIPLAYER"; textSize = 19f; setTextColor(0xFF21D18B.toInt()); setPadding(12, 0, 0, 20)
+            text = "MULTIPLAYER  /  MENU"; textSize = 10f; letterSpacing = 0.16f
+            setTextColor(0xFFB69BFF.toInt()); setPadding(12, 0, 0, 7)
+        })
+        panel.addView(TextView(this).apply {
+            text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
         item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
@@ -478,8 +490,19 @@ class MainActivity : AppCompatActivity() {
         val info = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = info.versionName ?: "Unknown"
         val installedCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 8) }
-        panel.addView(TextView(this).apply { text = "MULTIPLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 20, 22, 12)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = (20 * resources.displayMetrics.density); setStroke((1 * resources.displayMetrics.density).toInt(), 0x665C68A0) }
+        }
+        panel.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  ABOUT"; textSize = 10f; letterSpacing = 0.15f
+            setTextColor(0xFFB69BFF.toInt()); setPadding(0, 0, 0, 5)
+        })
+        panel.addView(TextView(this).apply { text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
         panel.addView(TextView(this).apply { text = "Installed Version: $installedVersion (Build $installedCode)"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 10, 0, 8) })
         val latestStatus = TextView(this).apply { text = "Latest Available Version: Tap Check for Updates"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 4, 0, 12) }
         panel.addView(latestStatus)
@@ -949,7 +972,7 @@ class MainActivity : AppCompatActivity() {
             max = 100
             progress = 50
             rotation = -90f
-            progressTintList = android.content.res.ColorStateList.valueOf(0xFF21D18B.toInt())
+            progressTintList = android.content.res.ColorStateList.valueOf(0xFFB66BFF.toInt())
             progressBackgroundTintList = android.content.res.ColorStateList.valueOf(0xFF555B63.toInt())
         }
         val value = TextView(this).apply {
@@ -1620,7 +1643,7 @@ private fun showAddLinkDialog() {
 
         val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF0D1017.toInt())
+            setBackgroundColor(0xFF070B16.toInt())
             // Android 15 edge-to-edge can place app content behind the system
             // navigation bar. Keep the IPTV footer safely above Back/Home/Recents.
             // The footer stays well above the system navigation zone; the bottom
@@ -1637,7 +1660,7 @@ private fun showAddLinkDialog() {
             orientation = LinearLayout.HORIZONTAL
             gravity = android.view.Gravity.CENTER_VERTICAL
             setPadding(dp(16), dp(10), dp(12), dp(8))
-            setBackgroundColor(0xFF171F2B.toInt())
+            setBackgroundColor(0xFF121A2B.toInt())
         }
         header.addView(TextView(this).apply {
             text = "NOVA  •  LIVE TV"
@@ -1657,7 +1680,7 @@ private fun showAddLinkDialog() {
 
         val categoryStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
-            setBackgroundColor(0xFF171F2B.toInt())
+            setBackgroundColor(0xFF121A2B.toInt())
         }
         val categoryRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1729,7 +1752,10 @@ private fun showAddLinkDialog() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
                     setPadding(dp(10), dp(8), dp(10), dp(8))
-                    setBackgroundColor(0xFF1B2635.toInt())
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0xFF1D2B45.toInt(), 0xFF121D31.toInt())
+                    ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), 0x334C6A9C) }
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -1741,7 +1767,9 @@ private fun showAddLinkDialog() {
                     val artwork = ImageView(this).apply {
                         scaleType = ImageView.ScaleType.FIT_CENTER
                         setPadding(dp(3), dp(3), dp(3), dp(3))
-                        setBackgroundColor(0xFF2A3A50.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF263653.toInt()); cornerRadius = dp(11).toFloat()
+                        }
                         contentDescription = entry.title + " logo"
                         tag = entry.logo
                     }
@@ -1788,8 +1816,10 @@ private fun showAddLinkDialog() {
                         text = categoryEmoji(entry.category.removePrefix("IPTV: "))
                         textSize = 23f
                         gravity = android.view.Gravity.CENTER
-                        setTextColor(-1)
-                        setBackgroundColor(0xFF2A3A50.toInt())
+                        setTextColor(0xFF9CEBFA.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF263653.toInt()); cornerRadius = dp(11).toFloat()
+                        }
                     }
                     channelRow.addView(artwork, LinearLayout.LayoutParams(dp(52), dp(46)))
                 }
@@ -1826,8 +1856,12 @@ private fun showAddLinkDialog() {
                 val child = categoryRow.getChildAt(index)
                 if (child is TextView) {
                     val selected = child.tag == category
-                    child.setTextColor(if (selected) 0xFF07150F.toInt() else -1)
-                    child.setBackgroundColor(if (selected) 0xFF21D18B.toInt() else 0xFF293849.toInt())
+                    child.setTextColor(if (selected) 0xFF07111F.toInt() else 0xFFDCE7F7.toInt())
+                    child.background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        if (selected) intArrayOf(0xFFB66BFF.toInt(), 0xFF6B65F5.toInt())
+                        else intArrayOf(0xFF263653.toInt(), 0xFF192840.toInt())
+                    ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), if (selected) 0xFFBCA2FF.toInt() else 0x445C79A8) }
                 }
             }
         }
@@ -1897,7 +1931,10 @@ private fun showAddLinkDialog() {
                     gravity = android.view.Gravity.CENTER
                     setPadding(dp(14), dp(10), dp(14), dp(10))
                     setTextColor(-1)
-                    setBackgroundColor(0xFF293849.toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF263653.toInt()); cornerRadius = dp(18).toFloat()
+                        setStroke(dp(1), 0x445C79A8)
+                    }
                     setOnClickListener { showCategory(category) }
                 }, LinearLayout.LayoutParams(-2, -2).apply {
                     setMargins(dp(4), 0, dp(4), 0)
@@ -1909,7 +1946,7 @@ private fun showAddLinkDialog() {
         val footer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(6), dp(5), dp(6), dp(5))
-            setBackgroundColor(0xFF171F2B.toInt())
+            setBackgroundColor(0xFF121A2B.toInt())
         }
         footer.addView(Button(this).apply {
             text = "MANAGE"
@@ -2150,7 +2187,7 @@ private fun showAddLinkDialog() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(18), dp(18), dp(18), dp(12))
-            setBackgroundColor(0xFF101722.toInt())
+            setBackgroundColor(0xFF0D1424.toInt())
         }
         panel.addView(TextView(this).apply {
             text = "MOVIES & ENTERTAINMENT"
@@ -2167,12 +2204,18 @@ private fun showAddLinkDialog() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(16), dp(17), dp(14), dp(17))
-                setBackgroundColor(0xFF202B3A.toInt())
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                    intArrayOf(0xFF202B49.toInt(), 0xFF141E34.toInt())
+                ).apply {
+                    cornerRadius = dp(20).toFloat()
+                    setStroke(dp(1), 0xFF3A4168.toInt())
+                }
                 isClickable = true
                 isFocusable = true
             }
             card.addView(TextView(this).apply {
-                text = symbol; textSize = 27f; setTextColor(0xFF21D18B.toInt())
+                text = symbol; textSize = 27f; setTextColor(0xFFB66BFF.toInt())
                 gravity = android.view.Gravity.CENTER; width = dp(48)
             })
             val textColumn = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -2297,8 +2340,11 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF101722.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1A2541.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(20).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
             text = "SERIES"
@@ -2331,7 +2377,7 @@ private fun showAddLinkDialog() {
                 }
                 val poster = ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(-1, dp(190))
-                    setBackgroundColor(0xFF273446.toInt())
+                    setBackgroundColor(0xFF202B45.toInt())
                     contentDescription = "$seriesName poster"
                 }
                 card.addView(poster)
@@ -2381,12 +2427,22 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(12))
-            setBackgroundColor(0xFF101722.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  SERIES"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(0xFFB69BFF.toInt())
+            setPadding(dp(3), dp(2), dp(3), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = seriesName
-            textSize = 19f
+            textSize = 20f
             setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(3), dp(3), dp(5))
@@ -2411,7 +2467,10 @@ private fun showAddLinkDialog() {
                     orientation = LinearLayout.HORIZONTAL
                     gravity = android.view.Gravity.CENTER_VERTICAL
                     setPadding(dp(14), dp(15), dp(12), dp(15))
-                    setBackgroundColor(0xFF202B3A.toInt())
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        intArrayOf(0xFF202F4D.toInt(), 0xFF151F36.toInt())
+                    ).apply { cornerRadius = dp(16).toFloat(); setStroke(dp(1), 0x444D70A8) }
                     isClickable = true
                     isFocusable = true
                     setOnClickListener {
@@ -2422,7 +2481,7 @@ private fun showAddLinkDialog() {
                 card.addView(TextView(this).apply {
                     text = "▤"
                     textSize = 24f
-                    setTextColor(0xFF21D18B.toInt())
+                    setTextColor(0xFFB66BFF.toInt())
                     setPadding(0, 0, dp(12), 0)
                 })
                 card.addView(LinearLayout(this).apply {
@@ -2476,12 +2535,22 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF101722.toInt())
+            setPadding(dp(16), dp(16), dp(16), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  EPISODES"
+            textSize = 10f
+            letterSpacing = 0.14f
+            setTextColor(0xFFB69BFF.toInt())
+            setPadding(dp(3), dp(2), dp(3), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = seriesName
-            textSize = 18f
+            textSize = 19f
             setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
             setPadding(dp(3), dp(3), dp(3), dp(2))
@@ -2501,7 +2570,10 @@ private fun showAddLinkDialog() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(dp(8), dp(8), dp(10), dp(8))
-                setBackgroundColor(0xFF202B3A.toInt())
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xFF202F4D.toInt(), 0xFF151F36.toInt())
+                ).apply { cornerRadius = dp(15).toFloat(); setStroke(dp(1), 0x444D70A8) }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener {
@@ -2511,7 +2583,12 @@ private fun showAddLinkDialog() {
             }
             val thumbnail = ImageView(this).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(104), dp(66))
-                setBackgroundColor(0xFF273446.toInt())
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    setColor(0xFF202B45.toInt())
+                    cornerRadius = dp(10).toFloat()
+                    setStroke(dp(1), 0x665C75A8)
+                }
+                clipToOutline = true
                 contentDescription = "$episodeTitle thumbnail"
             }
             loadRemoteSeriesPoster(thumbnail, entry.posterUrl, 66)
@@ -2522,7 +2599,7 @@ private fun showAddLinkDialog() {
                 addView(TextView(this@MainActivity).apply {
                     text = "EPISODE $episodeNumber"
                     textSize = 10f
-                    setTextColor(0xFF21D18B.toInt())
+                    setTextColor(0xFFB66BFF.toInt())
                     setTypeface(null, android.graphics.Typeface.BOLD)
                 })
                 addView(TextView(this@MainActivity).apply {
@@ -2587,14 +2664,23 @@ private fun showAddLinkDialog() {
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
-            setBackgroundColor(0xFF101722.toInt())
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1A2541.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         root.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  LIBRARY"
+            textSize = 10f; setTextColor(0xFFB69BFF.toInt())
+            letterSpacing = 0.12f
+            setPadding(dp(4), dp(3), dp(4), dp(5))
+        })
+        root.addView(TextView(this).apply {
             text = category.uppercase()
-            textSize = 18f; setTextColor(0xFFFFFFFF.toInt())
+            textSize = 21f; setTextColor(0xFFFFFFFF.toInt())
             setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(dp(4), dp(4), dp(4), dp(12))
+            setPadding(dp(4), 0, dp(4), dp(13))
         })
         if (entries.isEmpty()) {
             root.addView(TextView(this).apply {
@@ -2608,7 +2694,14 @@ private fun showAddLinkDialog() {
             entries.forEach { entry ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
-                    setPadding(dp(5), dp(5), dp(5), dp(10))
+                    setPadding(dp(7), dp(7), dp(7), dp(11))
+                    background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                        intArrayOf(0xFF1D2943.toInt(), 0xFF111A2D.toInt())
+                    ).apply {
+                        cornerRadius = dp(18).toFloat()
+                        setStroke(dp(1), 0xFF303D60.toInt())
+                    }
                     isClickable = true; isFocusable = true
                     setOnClickListener {
                         dialog.dismiss()
@@ -2618,7 +2711,11 @@ private fun showAddLinkDialog() {
                 val poster = ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(-1, dp(205))
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    setBackgroundColor(0xFF273446.toInt())
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF202B45.toInt())
+                        cornerRadius = dp(13).toFloat()
+                        setStroke(dp(1), 0x665C75A8)
+                    }
                     contentDescription = entry.title + " poster"
                 }
                 card.addView(poster)
@@ -2671,7 +2768,8 @@ private fun showAddLinkDialog() {
                     text = entry.title; textSize = 13f; setTextColor(0xFFFFFFFF.toInt())
                     setTypeface(null, android.graphics.Typeface.BOLD)
                     maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(3), dp(7), dp(3), 0)
+                    setPadding(dp(3), dp(9), dp(3), 0)
+                    setLineSpacing(dp(1).toFloat(), 1f)
                 })
                 val episodeLabel = if (entry.season.isNotBlank() || entry.episode.isNotBlank()) {
                     listOf(
@@ -2713,7 +2811,10 @@ private fun showAddLinkDialog() {
         val content = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(14))
-            setBackgroundColor(0xFF101722.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF18243D.toInt(), 0xFF0A1121.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
         }
         content.addView(TextView(this).apply {
             text = entry.title
@@ -2725,7 +2826,10 @@ private fun showAddLinkDialog() {
         val poster = ImageView(this).apply {
             layoutParams = LinearLayout.LayoutParams(-1, dp(250))
             scaleType = ImageView.ScaleType.FIT_CENTER
-            setBackgroundColor(0xFF202B3A.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF202E49.toInt()); cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), 0x665B6C9B)
+            }
             setImageResource(R.drawable.nova_logo)
             contentDescription = entry.title + " poster"
         }
@@ -3251,8 +3355,8 @@ private fun showAddLinkDialog() {
         val grid = android.widget.GridLayout(this).apply { columnCount = 3; setPadding(18,12,18,8) }
         val buttons = mutableListOf<Button>()
         values.forEachIndexed { i, v ->
-            val b = Button(this).apply { text = v.toString() + "x"; textSize = 12f; minWidth = 0; minHeight = (44 * resources.displayMetrics.density).toInt(); backgroundTintList = android.content.res.ColorStateList.valueOf(if (i == selected) 0xFF21D18B.toInt() else 0xFF344253.toInt()); setTextColor(if (i == selected) 0xFF07150F.toInt() else -1) }
-            b.setOnClickListener { selected = i; buttons.forEachIndexed { j, item -> item.backgroundTintList = android.content.res.ColorStateList.valueOf(if (j == selected) 0xFF21D18B.toInt() else 0xFF344253.toInt()); item.setTextColor(if (j == selected) 0xFF07150F.toInt() else -1) } }
+            val b = Button(this).apply { text = v.toString() + "x"; textSize = 12f; minWidth = 0; minHeight = (44 * resources.displayMetrics.density).toInt(); backgroundTintList = android.content.res.ColorStateList.valueOf(if (i == selected) 0xFFB66BFF.toInt() else 0xFF344253.toInt()); setTextColor(if (i == selected) 0xFF07150F.toInt() else -1) }
+            b.setOnClickListener { selected = i; buttons.forEachIndexed { j, item -> item.backgroundTintList = android.content.res.ColorStateList.valueOf(if (j == selected) 0xFFB66BFF.toInt() else 0xFF344253.toInt()); item.setTextColor(if (j == selected) 0xFF07150F.toInt() else -1) } }
             buttons.add(b); grid.addView(b, android.widget.GridLayout.LayoutParams().apply { width = 0; columnSpec = android.widget.GridLayout.spec(i % 3, 1f); setMargins(3,3,3,3) })
         }
         val dialog = AlertDialog.Builder(this).setTitle("Playback speed").setView(grid).setNegativeButton("CANCEL", null).setPositiveButton("APPLY", null).create()
@@ -3392,7 +3496,7 @@ private fun showAddLinkDialog() {
         choices.forEachIndexed { index, choice ->
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL; setPadding((12*density).toInt(), (11*density).toInt(), (12*density).toInt(), (11*density).toInt()); isClickable = true; isFocusable = true; setBackgroundResource(android.R.drawable.list_selector_background) }
             val label = TextView(this).apply { text = choice.label; textSize = 15f; setTextColor(0xFFF1F4F8.toInt()) }
-            val check = TextView(this).apply { text = if (index == 0) "✓" else ""; textSize = 18f; setTextColor(0xFF21D18B.toInt()) }
+            val check = TextView(this).apply { text = if (index == 0) "✓" else ""; textSize = 18f; setTextColor(0xFFB66BFF.toInt()) }
             row.addView(label, LinearLayout.LayoutParams(0, -2, 1f)); row.addView(check)
             row.setOnClickListener { selected = index; for (j in choices.indices) { val optionRow = list.getChildAt(j * 2) as? LinearLayout ?: continue; (optionRow.getChildAt(1) as? TextView)?.text = if (j == selected) "✓" else "" } }
             list.addView(row)

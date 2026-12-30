@@ -25,6 +25,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AlertDialog
@@ -44,12 +45,16 @@ class WebBrowserActivity : AppCompatActivity() {
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.rgb(16, 17, 20))
+            setBackgroundColor(Color.rgb(7, 11, 22))
         }
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(23, 34, 57), Color.rgb(10, 17, 31))
+            ).apply { setStroke(dp(1), 0x554E6795); cornerRadius = dp(18).toFloat() }
         }
         val back = button("‹") { if (web.canGoBack()) web.goBack() else finish() }
         val refresh = button("↻") { web.reload() }
@@ -61,7 +66,10 @@ class WebBrowserActivity : AppCompatActivity() {
             setHintTextColor(Color.LTGRAY)
             hint = "Enter website address"
             setPadding(dp(10), 0, dp(10), 0)
-            setBackgroundColor(Color.rgb(42, 45, 51))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(31, 47, 75), Color.rgb(20, 31, 51))
+            ).apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x665D78A8) }
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             setOnEditorActionListener { _, action, _ ->
                 if (action == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
@@ -82,6 +90,13 @@ class WebBrowserActivity : AppCompatActivity() {
 
         pageHost = FrameLayout(this)
         root.addView(pageHost, LinearLayout.LayoutParams(-1, 0, 1f))
+        val pageProgress = ProgressBar(this, null, android.R.attr.progressBarStyleHorizontal).apply {
+            max = 100
+            progress = 0
+            progressTintList = android.content.res.ColorStateList.valueOf(Color.rgb(174, 112, 255))
+            progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.rgb(31, 43, 65))
+            visibility = View.GONE
+        }
         setContentView(root)
 
         web = WebView(this)
@@ -226,9 +241,12 @@ class WebBrowserActivity : AppCompatActivity() {
             override fun onProgressChanged(view: WebView, progress: Int) {
                 super.onProgressChanged(view, progress)
                 title = if (progress < 100) "Web Browser • $progress%" else "Web Browser"
+                pageProgress.progress = progress
+                pageProgress.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
             }
         }
         pageHost.addView(web, FrameLayout.LayoutParams(-1, -1))
+        pageHost.addView(pageProgress, FrameLayout.LayoutParams(-1, dp(3), Gravity.TOP))
         val homePage = "https://prmovies.rentals/"
         address.setText(homePage)
         web.loadUrl(homePage)
@@ -362,7 +380,11 @@ class WebBrowserActivity : AppCompatActivity() {
             text = label
             textSize = 12f
             setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(42, 45, 51)))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(57, 48, 105), Color.rgb(29, 48, 76))
+            ).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0x665F7DB0) }
+            setPadding(dp(3), 0, dp(3), 0)
             setOnClickListener { action() }
         }
 
