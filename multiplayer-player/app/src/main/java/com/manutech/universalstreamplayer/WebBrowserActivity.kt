@@ -49,7 +49,11 @@ class WebBrowserActivity : AppCompatActivity() {
         val toolbar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), dp(8), dp(8), dp(8))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(23, 34, 57), Color.rgb(10, 17, 31))
+            ).apply { setStroke(dp(1), 0x554E6795); cornerRadius = dp(18).toFloat() }
         }
         val back = button("‹") { if (web.canGoBack()) web.goBack() else finish() }
         val refresh = button("↻") { web.reload() }
@@ -61,7 +65,10 @@ class WebBrowserActivity : AppCompatActivity() {
             setHintTextColor(Color.LTGRAY)
             hint = "Enter website address"
             setPadding(dp(10), 0, dp(10), 0)
-            setBackgroundColor(Color.rgb(27, 41, 64))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.rgb(31, 47, 75), Color.rgb(20, 31, 51))
+            ).apply { cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x665D78A8) }
             imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_GO
             setOnEditorActionListener { _, action, _ ->
                 if (action == android.view.inputmethod.EditorInfo.IME_ACTION_GO) {
@@ -362,7 +369,11 @@ class WebBrowserActivity : AppCompatActivity() {
             text = label
             textSize = 12f
             setTextColor(Color.WHITE)
-            setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(27, 41, 64)))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(Color.rgb(57, 48, 105), Color.rgb(29, 48, 76))
+            ).apply { cornerRadius = dp(12).toFloat(); setStroke(dp(1), 0x665F7DB0) }
+            setPadding(dp(3), 0, dp(3), 0)
             setOnClickListener { action() }
         }
 
