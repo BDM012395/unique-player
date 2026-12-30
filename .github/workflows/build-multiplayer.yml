@@ -123,6 +123,6 @@ jobs:
           target_commitish: multiplayer
           draft: false
           prerelease: false
-          overwrite_files: false
+          overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
           body: "MultiPlayer v1.1.7 signed Android release. Opens the official APK update link directly in Chrome so download progress is visible. Uses a lightweight raw manifest check for a faster update check. Preserves app identity, signing configuration and Start.io ad integration."
