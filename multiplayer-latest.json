@@ -1,7 +1,7 @@
 {
-  "version": "1.1.6",
-  "versionCode": 17,
+  "version": "1.1.7",
+  "versionCode": 18,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.6/app-release.apk",
-  "releaseNotes": "Adds hierarchical Series navigation: Series → Season → Episode, with posters and episode playback. Preserves the existing app identity, signing configuration, and Start.io ad integration."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.7/app-release.apk",
+  "releaseNotes": "Adds hierarchical Chrome-based update flow: Series → Season → Episode, with posters and episode playback. Preserves the existing app identity, signing configuration, and Start.io ad integration."
 }
