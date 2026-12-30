@@ -2151,6 +2151,8 @@ private fun showAddLinkDialog() {
     private fun renderHomeCatalogRows() {
         val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
         host.removeAllViews()
+        val featuredHost = findViewById<LinearLayout>(R.id.featured_media_carousel)
+        featuredHost?.removeAllViews()
         val featured = remoteMediaEntries.filter {
             it.category == "Movies" || it.category == "Series"
         }.filter { it.posterUrl.startsWith("https://") || it.posterUrl.startsWith("http://") }
@@ -2158,7 +2160,7 @@ private fun showAddLinkDialog() {
         if (featured.isNotEmpty()) {
             val density = resources.displayMetrics.density
             fun heroDp(value: Int) = (value * density).toInt()
-            host.addView(TextView(this).apply {
+            featuredHost?.addView(TextView(this).apply {
                 text = "LATEST & POPULAR"
                 textSize = 12f
                 letterSpacing = 0.10f
@@ -2166,12 +2168,8 @@ private fun showAddLinkDialog() {
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
                 setPadding(0, heroDp(10), 0, heroDp(8))
             })
-            val heroScroll = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                clipToPadding = false
-            }
-            val heroRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            featured.forEach { entry ->
+            val heroRow = featuredHost
+            if (heroRow != null) featured.forEach { entry ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL
                     setPadding(heroDp(3), heroDp(3), heroDp(10), heroDp(7))
@@ -2200,8 +2198,6 @@ private fun showAddLinkDialog() {
                 }, LinearLayout.LayoutParams(heroDp(190), -2))
                 heroRow.addView(card)
             }
-            heroScroll.addView(heroRow)
-            host.addView(heroScroll)
         }
         val groups = listOf(
             "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
