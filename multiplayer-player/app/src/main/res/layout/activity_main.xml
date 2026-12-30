@@ -9,7 +9,6 @@
         android:id="@+id/root_scroll"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_marginBottom="64dp"
         android:clipToPadding="false"
         android:fillViewport="true"
         android:background="#070B16">
@@ -119,41 +118,29 @@
                     app:controller_layout_id="@layout/nova_player_controls" />
             </FrameLayout>
 
-            <!-- Unified search -->
-            <EditText
-                android:id="@+id/content_search_input"
+            <!-- Featured movie and series posters are the Home hero. -->
+            <TextView
                 android:layout_width="match_parent"
-                android:layout_height="52dp"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/bg_multiplayer_search"
-                android:drawableStart="@android:drawable/ic_menu_search"
-                android:drawablePadding="11dp"
-                android:hint="Search movies, series, sports, channels…"
-                android:imeOptions="actionSearch"
-                android:inputType="text"
-                android:paddingStart="15dp"
-                android:paddingEnd="15dp"
-                android:singleLine="true"
-                android:textColor="#FFFFFF"
-                android:textColorHint="#8D9AB8"
-                android:textSize="13sp" />
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="FEATURED  •  LATEST &amp; POPULAR"
+                android:textColor="#DDE5FF"
+                android:textSize="12sp"
+                android:textStyle="bold"
+                android:letterSpacing="0.10" />
 
-            <ScrollView
-                android:id="@+id/content_search_scroll"
+            <HorizontalScrollView
                 android:layout_width="match_parent"
-                android:layout_height="150dp"
-                android:layout_marginTop="5dp"
-                android:background="#11182A"
-                android:fillViewport="false"
-                android:visibility="gone">
-
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:clipToPadding="false"
+                android:scrollbars="none">
                 <LinearLayout
-                    android:id="@+id/content_search_results"
-                    android:layout_width="match_parent"
+                    android:id="@+id/featured_media_carousel"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="5dp" />
-            </ScrollView>
+                    android:orientation="horizontal" />
+            </HorizontalScrollView>
 
             <TextView
                 android:id="@+id/status_text"
