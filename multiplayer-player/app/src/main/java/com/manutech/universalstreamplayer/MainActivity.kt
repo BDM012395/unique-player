@@ -156,8 +156,6 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.requestApplyInsets(rootScroll)
         playerContainer = findViewById(R.id.player_container)
         pv = findViewById(R.id.player_view)
-        setupInlineContentSearch()
-        installBottomNavigation()
         applySavedPlayerLanguageDefaults()
         pv.controllerShowTimeoutMs = 2500
         pv.setControllerHideOnTouch(true)
@@ -246,13 +244,6 @@ class MainActivity : AppCompatActivity() {
             // Stop any periodic phone-library health checker left by an older APK.
             cancelUniqueWork("universal_player_link_health_check")
         }
-        findViewById<Button>(R.id.add_link_button).setOnClickListener { showAddLinkDialog() }
-        findViewById<Button>(R.id.import_playlist_button).setOnClickListener {
-            playlistPicker.launch(arrayOf("audio/x-mpegurl","application/vnd.apple.mpegurl","application/x-mpegURL","text/plain","*/*"))
-        }
-        findViewById<Button>(R.id.import_file_button).setOnClickListener {
-            mediaPicker.launch(arrayOf("video/*","audio/*"))
-        }
         findViewById<Button>(R.id.live_sports_button).setOnClickListener {
             status.text = "Live TV & Sports कैटलॉग लोड हो रहा है…"
             refreshRemoteMediaCatalog {
@@ -270,7 +261,6 @@ class MainActivity : AppCompatActivity() {
             showStartIoInterstitial()
         }
         findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
-        findViewById<Button>(R.id.drm_button).setOnClickListener { showDrmSettings() }
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
         handleIncomingVideoIntent(intent)
         // The app reads only the centrally verified online IPTV catalog.
@@ -478,7 +468,17 @@ class MainActivity : AppCompatActivity() {
             text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
-        item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
+        item("Home", "Back to the main screen") { returnToHomeAndClosePlayer() }
+        item("Search", "Find movies, series, sports and channels") { showContentSearchDialog() }
+        item("Add stream link", "Open a direct media URL") { showAddLinkDialog() }
+        item("Local files", "Browse saved local media") { showLibrary(null) }
+        item("Import local media", "Choose video or audio files from this device") {
+            mediaPicker.launch(arrayOf("video/*", "audio/*"))
+        }
+        item("Import M3U playlist", "Add a local or online IPTV playlist") {
+            playlistPicker.launch(arrayOf("audio/x-mpegurl", "application/vnd.apple.mpegurl", "application/x-mpegURL", "text/plain", "*/*"))
+        }
+        item("DRM settings", "Configure authorized playback licenses") { showDrmSettings() }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
             startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java))
         }
@@ -2151,6 +2151,46 @@ private fun showAddLinkDialog() {
     private fun renderHomeCatalogRows() {
         val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
         host.removeAllViews()
+        val featuredHost = findViewById<LinearLayout>(R.id.featured_media_carousel)
+        featuredHost?.removeAllViews()
+        val featured = remoteMediaEntries.filter {
+            it.category == "Movies" || it.category == "Series"
+        }.filter { it.posterUrl.startsWith("https://") || it.posterUrl.startsWith("http://") }
+            .distinctBy { it.id }.take(10)
+        if (featured.isNotEmpty()) {
+            val density = resources.displayMetrics.density
+            fun heroDp(value: Int) = (value * density).toInt()
+            val heroRow = featuredHost
+            if (heroRow != null) featured.forEach { entry ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(heroDp(3), heroDp(3), heroDp(10), heroDp(7))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener { showRemoteMediaDetails(entry) }
+                }
+                val poster = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(heroDp(190), heroDp(270))
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF20283A.toInt())
+                        cornerRadius = heroDp(12).toFloat()
+                    }
+                    contentDescription = entry.title
+                }
+                card.addView(poster)
+                loadRemoteSeriesPoster(poster, entry.posterUrl, 270)
+                card.addView(TextView(this).apply {
+                    text = entry.title
+                    textSize = 12f
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(0xFFF3F5FA.toInt())
+                    setPadding(heroDp(2), heroDp(5), heroDp(2), 0)
+                }, LinearLayout.LayoutParams(heroDp(190), -2))
+                heroRow.addView(card)
+            }
+        }
         val groups = listOf(
             "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
                 RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
@@ -2244,44 +2284,6 @@ private fun showAddLinkDialog() {
                 setPadding(0, dpHome(14), 0, dpHome(14))
             })
         }
-    }
-
-    private fun installBottomNavigation() {
-        val nav = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = android.view.Gravity.CENTER
-            setPadding(dp(8), dp(7), dp(8), dp(7))
-            background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xF20B1020.toInt())
-                setStroke(dp(1), 0xFF28344C.toInt())
-            }
-            elevation = dp(16).toFloat()
-        }
-        fun item(label: String, glyph: String, action: () -> Unit) {
-            nav.addView(LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = android.view.Gravity.CENTER
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(12), dp(2), dp(12), dp(2))
-                addView(TextView(this@MainActivity).apply {
-                    text = glyph
-                    textSize = 19f
-                    gravity = android.view.Gravity.CENTER
-                    setTextColor(0xFFFFC94A.toInt())
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = label
-                    textSize = 10f
-                    setTextColor(0xFFE4E9F3.toInt())
-                })
-                setOnClickListener { action() }
-            }, LinearLayout.LayoutParams(0, -2, 1f))
-        }
-        item("Home", "⌂") { rootScroll.visibility = View.VISIBLE; rootScroll.smoothScrollTo(0, 0) }
-        item("Library", "▣") { showLibrary(null) }
-        item("Settings", "⚙") { startActivity(android.content.Intent(this, PlayerSettingsActivity::class.java)) }
-        rootFrame.addView(nav, FrameLayout.LayoutParams(-1, dp(58), android.view.Gravity.BOTTOM))
     }
 
     private fun loadCachedMediaCatalog() {
@@ -3066,24 +3068,47 @@ private fun showAddLinkDialog() {
             (resources.displayMetrics.heightPixels * 0.82f).toInt())
     }
 
-    private fun setupInlineContentSearch() {
-        val searchInput = findViewById<EditText>(R.id.content_search_input)
-        // The results panel must never reserve a blank dark block on the home screen.
-        // It is expanded only while the user has entered a non-empty search query.
-        findViewById<ScrollView>(R.id.content_search_scroll).visibility = View.GONE
-        findViewById<LinearLayout>(R.id.content_search_results).removeAllViews()
-        searchInput.addTextChangedListener(object : android.text.TextWatcher {
+    private fun showContentSearchDialog() {
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(12))
+            setBackgroundColor(0xFF0D1424.toInt())
+        }
+        val input = EditText(this).apply {
+            hint = "Search movies, series, sports, channels…"
+            setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT
+            setTextColor(0xFFFFFFFF.toInt())
+            setHintTextColor(0xFF8D9AB8.toInt())
+            setPadding(dp(12), dp(10), dp(12), dp(10))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF182238.toInt()); cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0x665C68A0)
+            }
+        }
+        val resultsScroll = ScrollView(this).apply {
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        }
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        resultsScroll.addView(results)
+        panel.addView(input, LinearLayout.LayoutParams(-1, -2))
+        panel.addView(resultsScroll)
+        val dialog = AlertDialog.Builder(this).setTitle("Search your entertainment").setView(panel)
+            .setNegativeButton("CLOSE", null).create()
+        input.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                refreshInlineContentSearch(s?.toString().orEmpty())
+                refreshInlineContentSearch(s?.toString().orEmpty(), resultsScroll, results)
             }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
+        dialog.show()
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), (resources.displayMetrics.heightPixels * 0.78f).toInt())
+        input.requestFocus()
     }
 
-    private fun refreshInlineContentSearch(queryText: String) {
-        val scroll = findViewById<ScrollView>(R.id.content_search_scroll)
-        val results = findViewById<LinearLayout>(R.id.content_search_results)
+    private fun refreshInlineContentSearch(queryText: String, scroll: ScrollView, results: LinearLayout) {
         results.removeAllViews()
         val query = queryText.trim()
         if (query.isBlank()) {
@@ -4373,6 +4398,7 @@ private fun showAddLinkDialog() {
             status.text = "Loading media…"
             status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
             playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
+            findViewById<TextView>(R.id.player_section_title)?.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
             // Open selected video directly in the immersive player. Keep the
             // surface hidden on Home/IPTV until a video is actually selected.
@@ -4614,48 +4640,48 @@ private fun showAddLinkDialog() {
         }
     }
 
+    /**
+     * Playback is a temporary full-screen task, not a destination in the app's
+     * browsing stack. Closing it always tears down the player and restores Home.
+     */
+    private fun returnToHomeAndClosePlayer() {
+        synchronized(this) { playbackRequestGeneration++ }
+        movieAdHandler.removeCallbacks(movieAdTick)
+        resetMovieMidRollTimer(false)
+        player?.let { exo ->
+            exo.playWhenReady = false
+            exo.stop()
+            exo.clearMediaItems()
+            exo.release()
+        }
+        player = null
+        pv.player = null
+        playerContainer.visibility = View.GONE
+        findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+        backgroundAudioOnly = false
+        playerControlsLocked = false
+        isExternalPlayerOnly = false
+        if (isIptvScreen) closeIptvScreen()
+        rootScroll.visibility = View.VISIBLE
+        rootScroll.post { rootScroll.scrollTo(0, 0) }
+        status.visibility = View.VISIBLE
+        status.text = "Ready"
+        setIntent(android.content.Intent(this, MainActivity::class.java).apply {
+            action = android.content.Intent.ACTION_MAIN
+        })
+    }
+
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
         when {
-            isFullscreen -> exitFullscreen()
-            // A second Back from the player returns to the exact browsing screen.
-            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 -> {
-                player?.let { exo ->
-                    exo.playWhenReady = false
-                    exo.stop()
-                    exo.clearMediaItems()
-                    exo.release()
-                }
-                player = null
-                pv.player = null
-                playerContainer.visibility = View.GONE
-                status.visibility = View.VISIBLE
-                status.text = "Ready"
+            // One Back closes playback completely, even if it was launched from IPTV.
+            isFullscreen -> {
+                exitFullscreen()
+                returnToHomeAndClosePlayer()
             }
-            // Handle the external link before the IPTV screen. When an external
-            // stream is opened over IPTV, the IPTV screen is still attached;
-            // closing it here used to discard the user's channel list view.
-            isExternalPlayerOnly -> {
-                player?.let { exo ->
-                    exo.playWhenReady = false
-                    exo.stop()
-                    exo.clearMediaItems()
-                }
-                // Always rebuild the saved IPTV screen after returning from a shared link.
-                closeIptvScreen()
-                isExternalPlayerOnly = false
-                loadLocalLibrary()
-                showIptvCategories()
-                val hasOwnOnlinePlaylist = libraryEntries.any {
-                    it.category.startsWith("IPTV: ") && it.source in setOf("remote_base", "india_base", "user")
-                }
-                if (!hasOwnOnlinePlaylist) refreshOnlineIptvPlaylist(force = true)
-                // Clear VIEW/SEND data so the previous external stream cannot relaunch.
-                setIntent(android.content.Intent(this, MainActivity::class.java).apply {
-                    action = android.content.Intent.ACTION_MAIN
-                })
-                status.text = "Ready"
-            }
+            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 ->
+                returnToHomeAndClosePlayer()
+            isExternalPlayerOnly -> returnToHomeAndClosePlayer()
             isIptvScreen -> closeIptvScreen()
             else -> super.onBackPressed()
         }
