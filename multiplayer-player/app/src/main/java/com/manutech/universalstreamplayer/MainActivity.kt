@@ -607,7 +607,7 @@ class MainActivity : AppCompatActivity() {
                 button.isEnabled = false
                 button.text = "OPENED IN CHROME"
                 statusView.text =
-                    "Chrome में MultiPlayer APK डाउनलोड खुल गया है।\\n\\n" +
+                    "Chrome में MultiPlayer APK डाउनलोड खुल गया है।\n\n" +
                     "Chrome के Downloads में प्रगति देखें। डाउनलोड पूरा होने पर APK पर टैप करके Install करें।"
                 Toast.makeText(this, "Chrome में APK डाउनलोड शुरू करें।", Toast.LENGTH_LONG).show()
                 android.util.Log.i("MultiPlayerUpdate", "Opened official APK in Chrome build=$expectedVersionCode")
