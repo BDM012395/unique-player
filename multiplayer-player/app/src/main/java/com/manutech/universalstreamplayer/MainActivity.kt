@@ -438,12 +438,19 @@ class MainActivity : AppCompatActivity() {
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding((22 * resources.displayMetrics.density).toInt(), (28 * resources.displayMetrics.density).toInt(), (16 * resources.displayMetrics.density).toInt(), 16)
-            setBackgroundColor(0xFF101B2B.toInt())
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF17223A.toInt(), 0xFF080F1E.toInt())
+            ).apply { setStroke((1 * resources.displayMetrics.density).toInt(), 0x665C68A0); cornerRadius = (22 * resources.displayMetrics.density) }
         }
         fun item(label: String, detail: String? = null, action: () -> Unit) {
             val block = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
-                setPadding(12, 14, 12, 14)
+                setPadding(14, 15, 12, 15)
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(0xFF1B2942.toInt(), 0xFF111B2D.toInt())
+                ).apply { cornerRadius = (15 * resources.displayMetrics.density); setStroke((1 * resources.displayMetrics.density).toInt(), 0x554E6795) }
                 isClickable = true
                 isFocusable = true
                 setOnClickListener { drawer.dismiss(); action() }
@@ -456,7 +463,12 @@ class MainActivity : AppCompatActivity() {
             panel.addView(View(this).apply { setBackgroundColor(0xFF283552.toInt()) }, LinearLayout.LayoutParams(-1, 1))
         }
         panel.addView(TextView(this).apply {
-            text = "MULTIPLAYER"; textSize = 19f; setTextColor(0xFFB66BFF.toInt()); setPadding(12, 0, 0, 20)
+            text = "MULTIPLAYER  /  MENU"; textSize = 10f; letterSpacing = 0.16f
+            setTextColor(0xFFB69BFF.toInt()); setPadding(12, 0, 0, 7)
+        })
+        panel.addView(TextView(this).apply {
+            text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFFFFF.toInt()); setPadding(12, 0, 0, 18)
         })
         item("Home", "Back to the main screen") { rootScroll.smoothScrollTo(0, 0) }
         item("Settings", "App language, audio, subtitles, downloads, storage and more") {
@@ -478,8 +490,19 @@ class MainActivity : AppCompatActivity() {
         val info = packageManager.getPackageInfo(packageName, 0)
         val installedVersion = info.versionName ?: "Unknown"
         val installedCode = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
-        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(28, 20, 28, 8) }
-        panel.addView(TextView(this).apply { text = "MULTIPLAYER"; textSize = 20f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(22, 20, 22, 12)
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF1B2945.toInt(), 0xFF0B1222.toInt())
+            ).apply { cornerRadius = (20 * resources.displayMetrics.density); setStroke((1 * resources.displayMetrics.density).toInt(), 0x665C68A0) }
+        }
+        panel.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  ABOUT"; textSize = 10f; letterSpacing = 0.15f
+            setTextColor(0xFFB69BFF.toInt()); setPadding(0, 0, 0, 5)
+        })
+        panel.addView(TextView(this).apply { text = "Your media universe"; textSize = 21f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(android.graphics.Color.WHITE) })
         panel.addView(TextView(this).apply { text = "Installed Version: $installedVersion (Build $installedCode)"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 10, 0, 8) })
         val latestStatus = TextView(this).apply { text = "Latest Available Version: Tap Check for Updates"; textSize = 14f; setTextColor(0xFFB8C0CC.toInt()); setPadding(0, 4, 0, 12) }
         panel.addView(latestStatus)
