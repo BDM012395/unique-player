@@ -28,17 +28,23 @@ class PlayerSettingsActivity : AppCompatActivity() {
     private fun shell(title: String, subtitle: String? = null) {
         pageTitle = title
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(0xFF070B16.toInt()) }
-        val header = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(20), dp(24), dp(20), dp(20)) }
-        header.addView(text("‹   Settings", 15f, 0xFF43D9F2.toInt()).apply {
-            setPadding(0, 0, 0, dp(16)); isClickable = true
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(18), dp(18), dp(18), dp(18))
+            background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
+                intArrayOf(0xFF29224B.toInt(), 0xFF182844.toInt(), 0xFF101A2C.toInt())
+            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665F5CEB) }
+        }
+        header.addView(text("‹   BACK TO SETTINGS", 11f, 0xFF72E5F5.toInt()).apply {
+            letterSpacing = 0.08f
+            setPadding(0, 0, 0, dp(18)); isClickable = true
             setOnClickListener { if (title == "Settings") finish() else showHome() }
         })
-        header.addView(text(title, 25f, 0xFFFFFFFF.toInt()).apply {
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            letterSpacing = 0.015f
-        })
-        if (subtitle != null) header.addView(text(subtitle, 13f, 0xFF9EACCB.toInt()).apply { setPadding(0, dp(7), 0, 0) })
-        root.addView(header)
+        header.addView(text("MULTIPLAYER  /  PREFERENCES", 10f, 0xFFB69BFF.toInt()).apply { letterSpacing = 0.12f })
+        header.addView(text(title, 26f, 0xFFFFFFFF.toInt()).apply { setPadding(0, dp(5), 0, 0); setTypeface(typeface, android.graphics.Typeface.BOLD) })
+        if (subtitle != null) header.addView(text(subtitle, 13f, 0xFFB8C5D8.toInt()).apply { setPadding(0, dp(8), 0, 0); setLineSpacing(dp(2).toFloat(), 1f) })
+        root.addView(header, LinearLayout.LayoutParams(-1, -2).apply { setMargins(dp(16), dp(12), dp(16), dp(10)) })
         val scroll = ScrollView(this)
         page = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(4), dp(16), dp(24)) }
         scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
@@ -46,18 +52,25 @@ class PlayerSettingsActivity : AppCompatActivity() {
 
     private fun row(title: String, detail: String, action: () -> Unit = {}) {
         val item = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL; setPadding(dp(16), dp(15), dp(16), dp(15))
+            orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16))
             background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF202B49.toInt(), 0xFF121B30.toInt())
-            ).apply {
-                cornerRadius = dp(18).toFloat()
-                setStroke(dp(1), 0xFF3A456B.toInt())
-            }
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(0xFF202F4D.toInt(), 0xFF151F36.toInt())
+            ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), 0x554D70A8) }
             isClickable = true; isFocusable = true; setOnClickListener { action() }
         }
-        item.addView(text(title, 16f))
-        item.addView(text(detail, 12f, 0xFFB8C5E0.toInt()).apply { setPadding(0, dp(5), 0, 0) })
+        val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
+        val marker = TextView(this).apply {
+            text = "✦"; textSize = 15f; gravity = android.view.Gravity.CENTER
+            setTextColor(0xFF8DEBFA.toInt())
+            background = android.graphics.drawable.GradientDrawable().apply { setColor(0x332E9DBA); cornerRadius = dp(10).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(12) }
+        }
+        heading.addView(marker)
+        heading.addView(text(title, 16f).apply { setTypeface(typeface, android.graphics.Typeface.BOLD) }, LinearLayout.LayoutParams(0, -2, 1f))
+        heading.addView(text("›", 24f, 0xFF8B9DB8.toInt()))
+        item.addView(heading)
+        item.addView(text(detail, 12f, 0xFFB8C5E0.toInt()).apply { setPadding(dp(44), dp(7), 0, 0); setLineSpacing(dp(2).toFloat(), 1f) })
         page.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(10) })
     }
 
