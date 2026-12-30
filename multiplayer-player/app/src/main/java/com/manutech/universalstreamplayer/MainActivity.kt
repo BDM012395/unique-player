@@ -2833,10 +2833,15 @@ private fun showAddLinkDialog() {
             scroll.visibility = View.GONE
             return
         }
+        // Keep IPTV completely outside this unified search. IPTV remains available
+        // only from its dedicated IPTV section; all other saved library categories
+        // (including Movies, Series, Live Sports and other channels) stay searchable.
         val localMatches = libraryEntries.filter {
-            it.title.contains(query, true) ||
-                it.seriesName.contains(query, true) ||
-                it.seasonName.contains(query, true)
+            !it.category.equals("IPTV", true) &&
+                !it.category.startsWith("IPTV:", true) &&
+                (it.title.contains(query, true) ||
+                    it.seriesName.contains(query, true) ||
+                    it.seasonName.contains(query, true))
         }
         val remoteMatches = remoteMediaEntries.filter {
             it.title.contains(query, true) ||
