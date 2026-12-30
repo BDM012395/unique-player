@@ -1,0 +1,46 @@
+name: Validate MultiPlayer Pull Request
+
+on:
+  pull_request:
+    branches: [multiplayer]
+    paths:
+      - "multiplayer-player/**"
+      - ".github/workflows/validate-multiplayer-pr.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Verify permanent app identity and current release baseline
+        run: |
+          set -euo pipefail
+          grep -Fq 'applicationId = "com.manutech.allinoneplayer"' multiplayer-player/app/build.gradle.kts
+          grep -Fq 'namespace = "com.manutech.universalstreamplayer"' multiplayer-player/app/build.gradle.kts
+          grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
+          grep -Eq 'versionCode = 16' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.1.5"' multiplayer-player/app/build.gradle.kts
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.11.1"
+
+      - name: Compile MultiPlayer release variant
+        working-directory: multiplayer-player
+        run: gradle --no-daemon :app:assembleRelease
+
+      - name: Confirm release APK output exists
+        run: test -s multiplayer-player/app/build/outputs/apk/release/app-release.apk
