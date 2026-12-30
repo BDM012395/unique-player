@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.1.5: hides empty search panel; removes the user-facing Stream Diagnostics screen and background stream-marker scanner; retains Start.io ads.
+# v1.1.6: adds Series → Season → Episode navigation with posters and episode playback; preserves app identity, signing configuration, and Start.io ads.
 
 on:
   workflow_dispatch:
@@ -38,11 +38,11 @@ jobs:
           grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
           grep -Fq 'com.manutech.allinoneplayer' multiplayer-latest.json
           # Current release metadata must match the APK being built.
-          grep -Eq 'versionCode = 16' multiplayer-player/app/build.gradle.kts
-          grep -Eq 'versionName = "1.1.5"' multiplayer-player/app/build.gradle.kts
-          grep -Eq '"version": "1.1.5"' multiplayer-latest.json
-          grep -Eq '"versionCode": 16' multiplayer-latest.json
-          grep -Fq 'multiplayer-v1.1.5/app-release.apk' multiplayer-latest.json
+          grep -Eq 'versionCode = 17' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.1.6"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.1.6"' multiplayer-latest.json
+          grep -Eq '"versionCode": 17' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.1.6/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -118,11 +118,11 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: multiplayer-v1.1.5
-          name: MultiPlayer v1.1.5
+          tag_name: multiplayer-v1.1.6
+          name: MultiPlayer v1.1.6
           target_commitish: multiplayer
           draft: false
           prerelease: false
           overwrite_files: false
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.1.4 signed Android release. Hides the empty inline search results panel until a search query is entered. Removes the Stream Diagnostics screen and background stream-marker scanner. Retains Start.io ad integration, app identity and signing configuration."
+          body: "MultiPlayer v1.1.6 signed Android release. Adds Series → Season → Episode navigation with posters and episode playback. Preserves Start.io ad integration, app identity and signing configuration."

@@ -1,7 +1,7 @@
 {
-  "version": "1.1.5",
-  "versionCode": 16,
+  "version": "1.1.6",
+  "versionCode": 17,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.5/app-release.apk",
-  "releaseNotes": "Hides the empty inline search results panel until a search query is entered. Removes the Stream Diagnostics screen and background stream-marker scanner. Keeps Start.io ad integration and the existing app identity and signing configuration."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.1.6/app-release.apk",
+  "releaseNotes": "Adds hierarchical Series navigation: Series → Season → Episode, with posters and episode playback. Preserves the existing app identity, signing configuration, and Start.io ad integration."
 }
