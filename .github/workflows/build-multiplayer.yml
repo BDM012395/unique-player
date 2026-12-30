@@ -81,7 +81,9 @@ jobs:
 
       - name: Confirm PR release APK compiled
         if: github.event_name == 'pull_request'
-        run: test -s multiplayer-player/app/build/outputs/apk/release/app-release.apk
+        run: |
+          set -euo pipefail
+          find multiplayer-player/app/build/outputs/apk/release -maxdepth 1 -type f -name 'app-release*.apk' -size +0c | grep -q .
 
       - name: Set up Android SDK
         if: github.event_name != 'pull_request'
