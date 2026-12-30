@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.2.3 (versionCode 24): fixes IPTV Home return and keeps first playback inline; preserves app identity, signing configuration, and Start.io ads.
+# v1.2.4 (versionCode 25): fixes IPTV Home return and keeps first playback inline; preserves app identity, signing configuration, and Start.io ads.
 # Re-trigger signed release workflow after merging the approved MultiPlayer update.
 
 on:
@@ -39,11 +39,11 @@ jobs:
           grep -Fq 'namespace = "com.manutech.universalstreamplayer"' multiplayer-player/app/build.gradle.kts
           grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
           grep -Fq 'com.manutech.allinoneplayer' multiplayer-latest.json
-          grep -Eq 'versionCode = 24' multiplayer-player/app/build.gradle.kts
-          grep -Eq 'versionName = "1.2.3"' multiplayer-player/app/build.gradle.kts
-          grep -Eq '"version": "1.2.3"' multiplayer-latest.json
-          grep -Eq '"versionCode": 24' multiplayer-latest.json
-          grep -Fq 'multiplayer-v1.2.3/app-release.apk' multiplayer-latest.json
+          grep -Eq 'versionCode = 25' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.2.4"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.2.4"' multiplayer-latest.json
+          grep -Eq '"versionCode": 25' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.2.4/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -119,11 +119,11 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: multiplayer-v1.2.3
-          name: MultiPlayer v1.2.3
+          tag_name: multiplayer-v1.2.4
+          name: MultiPlayer v1.2.4
           target_commitish: multiplayer
           draft: false
           prerelease: false
           overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.2.3 signed Android release. Fixes IPTV return-to-Home cleanup and keeps first video playback embedded until the user explicitly selects fullscreen. Preserves app identity, signing configuration, playback integrations and Start.io ads."
+          body: "MultiPlayer v1.2.4 signed Android release. Fixes IPTV return-to-Home cleanup and keeps first video playback embedded until the user explicitly selects fullscreen. Preserves app identity, signing configuration, playback integrations and Start.io ads."
