@@ -1988,7 +1988,9 @@ private fun showAddLinkDialog() {
         val language: String = "",
         val playbackValue: String = streamUrl,
         val isPlaylist: Boolean = false,
-        val playbackConfigId: String = ""
+        val playbackConfigId: String = "",
+        val seriesName: String = "",
+        val seasonName: String = ""
     )
 
     private val remoteMediaEntries = mutableListOf<RemoteMediaEntry>()
@@ -2070,8 +2072,8 @@ private fun showAddLinkDialog() {
                             item.optString("year").trim(),
                             item.optString("rating").trim(),
                             item.optString("description").trim(),
-                            item.optString("season").trim(),
-                            item.optString("episode").trim(),
+                            item.optString("season").trim().ifBlank { item.optString("seasonNumber").trim() },
+                            item.optString("episode").trim().ifBlank { item.optString("episodeNumber").trim() },
                             item.optString("episodeTitle").trim(),
                             item.optString("genre").trim(),
                             item.optString("director").trim(),
@@ -2079,7 +2081,9 @@ private fun showAddLinkDialog() {
                             item.optString("language").trim(),
                             mediaPlaybackValue(item, streamUrl),
                             item.optBoolean("playlist", false),
-                            playbackConfigId
+                            playbackConfigId,
+                            item.optString("seriesName").trim(),
+                            item.optString("seasonName").trim()
                         ))
                     }
                 }
@@ -2137,9 +2141,11 @@ private fun showAddLinkDialog() {
                     remoteMediaEntries.add(RemoteMediaEntry(
                         item.optString("id", id + "-" + j), item.optString("title"), category, stream,
                         item.optString("posterUrl").ifBlank { item.optString("imageUrl") }.ifBlank { item.optString("thumbnailUrl") }, item.optString("year"), item.optString("rating"), item.optString("description"),
-                        item.optString("season"), item.optString("episode"), item.optString("episodeTitle"),
+                        item.optString("season").ifBlank { item.optString("seasonNumber") },
+                        item.optString("episode").ifBlank { item.optString("episodeNumber") }, item.optString("episodeTitle"),
                         item.optString("genre"), item.optString("director"), item.optString("cast"), item.optString("language"),
-                        mediaPlaybackValue(item, stream), item.optBoolean("playlist", false), playbackConfigId
+                        mediaPlaybackValue(item, stream), item.optBoolean("playlist", false), playbackConfigId,
+                        item.optString("seriesName").trim(), item.optString("seasonName").trim()
                     ))
                 }
             }
@@ -2230,6 +2236,336 @@ private fun showAddLinkDialog() {
         }
     }
 
+    private fun loadRemoteSeriesPoster(image: ImageView, posterUrl: String, targetHeightDp: Int = 150) {
+        image.setImageResource(R.drawable.nova_logo)
+        image.scaleType = ImageView.ScaleType.CENTER_CROP
+        if (!posterUrl.startsWith("https://") && !posterUrl.startsWith("http://")) {
+            image.scaleType = ImageView.ScaleType.CENTER_INSIDE
+            return
+        }
+        image.tag = posterUrl
+        Thread {
+            try {
+                val connection = java.net.URL(posterUrl).openConnection().apply {
+                    connectTimeout = 7000
+                    readTimeout = 9000
+                }
+                val bytes = connection.getInputStream().use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val buffer = ByteArray(8192)
+                    var total = 0
+                    while (true) {
+                        val count = input.read(buffer)
+                        if (count < 0) break
+                        total += count
+                        if (total > 5 * 1024 * 1024) throw java.io.IOException("Poster exceeds 5 MB limit")
+                        output.write(buffer, 0, count)
+                    }
+                    output.toByteArray()
+                }
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@Thread
+                var sample = 1
+                val targetWidth = dp(190).coerceAtLeast(1)
+                val targetHeight = dp(targetHeightDp).coerceAtLeast(1)
+                while (bounds.outWidth / sample > targetWidth * 2 ||
+                    bounds.outHeight / sample > targetHeight * 2) sample *= 2
+                val bitmap = android.graphics.BitmapFactory.decodeByteArray(
+                    bytes, 0, bytes.size,
+                    android.graphics.BitmapFactory.Options().apply {
+                        inSampleSize = sample
+                        inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
+                    }
+                ) ?: return@Thread
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && image.tag == posterUrl) image.setImageBitmap(bitmap)
+                    else bitmap.recycle()
+                }
+            } catch (_: Exception) { }
+        }.start()
+    }
+
+    private fun remoteSeasonLabel(entry: RemoteMediaEntry): String {
+        val explicit = entry.seasonName.trim()
+        if (explicit.isNotBlank()) return explicit
+        val raw = entry.season.trim()
+        if (raw.isBlank()) return "Season 1"
+        return if (raw.startsWith("season", true)) raw else "Season $raw"
+    }
+
+    private fun remoteSeasonNumber(label: String): Int =
+        Regex("""\d+""").find(label)?.value?.toIntOrNull() ?: Int.MAX_VALUE
+
+    private fun showRemoteSeriesGrid(entries: List<RemoteMediaEntry>) {
+        val seriesGroups = entries.groupBy { entry ->
+            entry.seriesName.trim().ifBlank { entry.title.trim() }
+        }.entries.sortedBy { it.key.lowercase() }
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF101722.toInt())
+        }
+        root.addView(TextView(this).apply {
+            text = "SERIES"
+            textSize = 19f
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(4), dp(4), dp(4), dp(12))
+        })
+        if (seriesGroups.isEmpty()) {
+            root.addView(TextView(this).apply {
+                text = "अभी कोई Series उपलब्ध नहीं है। नया कंटेंट कैटलॉग में जोड़ने के बाद यहाँ दिखाई देगा।"
+                textSize = 14f
+                setTextColor(0xFFB8C4D3.toInt())
+                setPadding(dp(8), dp(12), dp(8), dp(18))
+            })
+        } else {
+            val scroll = ScrollView(this)
+            val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+            val cardWidth = ((resources.displayMetrics.widthPixels * 0.92f).toInt() - dp(44)) / 2
+            seriesGroups.forEach { (seriesName, seriesEntries) ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(5), dp(5), dp(5), dp(10))
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        dialog.dismiss()
+                        showRemoteSeriesSeasons(seriesName, seriesEntries)
+                    }
+                }
+                val poster = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(-1, dp(190))
+                    setBackgroundColor(0xFF273446.toInt())
+                    contentDescription = "$seriesName poster"
+                }
+                card.addView(poster)
+                val posterUrl = seriesEntries.firstOrNull { it.posterUrl.isNotBlank() }?.posterUrl.orEmpty()
+                loadRemoteSeriesPoster(poster, posterUrl, 190)
+                card.addView(TextView(this).apply {
+                    text = seriesName
+                    textSize = 14f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(dp(3), dp(7), dp(3), 0)
+                })
+                val seasonCount = seriesEntries.map { remoteSeasonLabel(it) }.distinct().size
+                card.addView(TextView(this).apply {
+                    text = "$seasonCount Season(s)  •  ${seriesEntries.size} Episodes"
+                    textSize = 10f
+                    setTextColor(0xFF9EADBF.toInt())
+                    setPadding(dp(3), dp(3), dp(3), 0)
+                })
+                grid.addView(card, android.widget.GridLayout.LayoutParams().apply {
+                    width = cardWidth
+                    height = -2
+                    setMargins(dp(3), dp(3), dp(3), dp(8))
+                })
+            }
+            scroll.addView(grid)
+            root.addView(scroll, LinearLayout.LayoutParams(-1,
+                minOf(dp(540), (resources.displayMetrics.heightPixels * 0.64f).toInt())))
+        }
+        root.addView(Button(this).apply {
+            text = "CLOSE"
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        dialog.setContentView(root)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), -2)
+    }
+
+    private fun showRemoteSeriesSeasons(seriesName: String, seriesEntries: List<RemoteMediaEntry>) {
+        val seasonGroups = seriesEntries.groupBy { remoteSeasonLabel(it) }.entries.sortedWith(
+            compareBy<Map.Entry<String, List<RemoteMediaEntry>>> { remoteSeasonNumber(it.key) }
+                .thenBy { it.key.lowercase() }
+        )
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(14), dp(14), dp(12))
+            setBackgroundColor(0xFF101722.toInt())
+        }
+        root.addView(TextView(this).apply {
+            text = seriesName
+            textSize = 19f
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), dp(3), dp(3), dp(5))
+        })
+        root.addView(TextView(this).apply {
+            text = "SELECT SEASON"
+            textSize = 11f
+            setTextColor(0xFF9EADBF.toInt())
+            setPadding(dp(3), 0, dp(3), dp(12))
+        })
+        if (seasonGroups.isEmpty()) {
+            root.addView(TextView(this).apply {
+                text = "इस Series में कोई Season उपलब्ध नहीं है।"
+                setTextColor(0xFFB8C4D3.toInt())
+                setPadding(dp(8), dp(12), dp(8), dp(18))
+            })
+        } else {
+            val scroll = ScrollView(this)
+            val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            seasonGroups.forEach { (seasonName, seasonEntries) ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(15), dp(12), dp(15))
+                    setBackgroundColor(0xFF202B3A.toInt())
+                    isClickable = true
+                    isFocusable = true
+                    setOnClickListener {
+                        dialog.dismiss()
+                        showRemoteSeriesEpisodes(seriesName, seasonName, seasonEntries, seriesEntries)
+                    }
+                }
+                card.addView(TextView(this).apply {
+                    text = "▤"
+                    textSize = 24f
+                    setTextColor(0xFF21D18B.toInt())
+                    setPadding(0, 0, dp(12), 0)
+                })
+                card.addView(LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    addView(TextView(this@MainActivity).apply {
+                        text = seasonName
+                        textSize = 15f
+                        setTextColor(0xFFFFFFFF.toInt())
+                        setTypeface(null, android.graphics.Typeface.BOLD)
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = "${seasonEntries.size} Episodes"
+                        textSize = 11f
+                        setTextColor(0xFF9EADBF.toInt())
+                        setPadding(0, dp(3), 0, 0)
+                    })
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                card.addView(TextView(this).apply {
+                    text = "›"
+                    textSize = 27f
+                    setTextColor(0xFF9EADBF.toInt())
+                })
+                list.addView(card, LinearLayout.LayoutParams(-1, -2).apply {
+                    bottomMargin = dp(8)
+                })
+            }
+            scroll.addView(list)
+            root.addView(scroll, LinearLayout.LayoutParams(-1,
+                minOf(dp(500), (resources.displayMetrics.heightPixels * 0.58f).toInt())))
+        }
+        root.addView(Button(this).apply {
+            text = "CLOSE"
+            setOnClickListener { dialog.dismiss() }
+        }, LinearLayout.LayoutParams(-1, -2))
+        dialog.setContentView(root)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), -2)
+    }
+
+    private fun showRemoteSeriesEpisodes(
+        seriesName: String,
+        seasonName: String,
+        seasonEntries: List<RemoteMediaEntry>,
+        allSeriesEntries: List<RemoteMediaEntry>
+    ) {
+        val episodes = seasonEntries.sortedWith(
+            compareBy<RemoteMediaEntry> { it.episode.toIntOrNull() ?: Int.MAX_VALUE }
+                .thenBy { it.episodeTitle.ifBlank { it.title }.lowercase() }
+        )
+        val dialog = Dialog(this)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setBackgroundColor(0xFF101722.toInt())
+        }
+        root.addView(TextView(this).apply {
+            text = seriesName
+            textSize = 18f
+            setTextColor(0xFFFFFFFF.toInt())
+            setTypeface(null, android.graphics.Typeface.BOLD)
+            setPadding(dp(3), dp(3), dp(3), dp(2))
+        })
+        root.addView(TextView(this).apply {
+            text = "$seasonName  •  ${episodes.size} Episodes"
+            textSize = 12f
+            setTextColor(0xFF9EADBF.toInt())
+            setPadding(dp(3), 0, dp(3), dp(12))
+        })
+        val scroll = ScrollView(this)
+        val list = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        episodes.forEachIndexed { index, entry ->
+            val episodeNumber = entry.episode.toIntOrNull() ?: (index + 1)
+            val episodeTitle = entry.episodeTitle.ifBlank { entry.title }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(8), dp(8), dp(10), dp(8))
+                setBackgroundColor(0xFF202B3A.toInt())
+                isClickable = true
+                isFocusable = true
+                setOnClickListener {
+                    dialog.dismiss()
+                    showRemoteMediaDetails(entry)
+                }
+            }
+            val thumbnail = ImageView(this).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(104), dp(66))
+                setBackgroundColor(0xFF273446.toInt())
+                contentDescription = "$episodeTitle thumbnail"
+            }
+            loadRemoteSeriesPoster(thumbnail, entry.posterUrl, 66)
+            row.addView(thumbnail)
+            row.addView(LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(10), 0, dp(6), 0)
+                addView(TextView(this@MainActivity).apply {
+                    text = "EPISODE $episodeNumber"
+                    textSize = 10f
+                    setTextColor(0xFF21D18B.toInt())
+                    setTypeface(null, android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = episodeTitle
+                    textSize = 13f
+                    setTextColor(0xFFFFFFFF.toInt())
+                    maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
+                    setPadding(0, dp(3), 0, 0)
+                })
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            row.addView(TextView(this).apply {
+                text = "›"
+                textSize = 26f
+                setTextColor(0xFF9EADBF.toInt())
+            })
+            list.addView(row, LinearLayout.LayoutParams(-1, -2).apply {
+                bottomMargin = dp(7)
+            })
+        }
+        scroll.addView(list)
+        root.addView(scroll, LinearLayout.LayoutParams(-1,
+            minOf(dp(520), (resources.displayMetrics.heightPixels * 0.60f).toInt())))
+        root.addView(Button(this).apply {
+            text = "BACK TO SEASONS"
+            setOnClickListener {
+                dialog.dismiss()
+                showRemoteSeriesSeasons(seriesName, allSeriesEntries)
+            }
+        }, LinearLayout.LayoutParams(-1, -2))
+        dialog.setContentView(root)
+        dialog.show()
+        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), -2)
+    }
+
     private fun showRemoteMediaGrid(category: String) {
         val catalogEntries = remoteMediaEntries.filter { it.category == category }
         // Merge the legacy online Live Sports playlist into the single Live TV & Sports destination.
@@ -2250,6 +2586,10 @@ private fun showAddLinkDialog() {
         } else emptyList()
         val entries = (catalogEntries + legacySportsEntries).distinctBy {
             (it.title.trim().lowercase() + "|" + it.playbackValue.trim())
+        }
+        if (category == "Series") {
+            showRemoteSeriesGrid(entries)
+            return
         }
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
