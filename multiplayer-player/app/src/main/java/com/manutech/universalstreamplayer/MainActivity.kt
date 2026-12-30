@@ -4371,13 +4371,15 @@ private fun showAddLinkDialog() {
                 }
             })
             status.text = "Loading media…"
-            status.visibility = View.GONE
-            playerContainer.visibility = View.VISIBLE
+            status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
+            playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
-            // Open the selected item directly in the immersive player. The player
-            // surface stays hidden on Home/IPTV until an actual item is selected.
+            // Open selected video directly in the immersive player. Keep the
+            // surface hidden on Home/IPTV until a video is actually selected.
             pv.hideController()
-            playerContainer.post { if (!isFinishing && !isDestroyed && player === exo && !isFullscreen) enterFullscreen() }
+            if (isVideoMedia) {
+                playerContainer.post { if (!isFinishing && !isDestroyed && player === exo && !isFullscreen) enterFullscreen() }
+            }
             updatePictureInPictureParams()
         }
     }
@@ -4617,7 +4619,7 @@ private fun showAddLinkDialog() {
         when {
             isFullscreen -> exitFullscreen()
             // A second Back from the player returns to the exact browsing screen.
-            playerContainer.visibility == View.VISIBLE && player?.mediaItemCount ?: 0 > 0 -> {
+            playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 -> {
                 player?.let { exo ->
                     exo.playWhenReady = false
                     exo.stop()
