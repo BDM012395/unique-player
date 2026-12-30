@@ -1,9 +1,36 @@
 <resources>
     <style name="Theme.UniversalStreamPlayer" parent="Theme.MaterialComponents.DayNight.NoActionBar">
-        <item name="colorPrimary">#20C77A</item>
-        <item name="colorPrimaryVariant">#15985B</item>
-        <item name="colorOnPrimary">#062315</item>
-        <item name="android:statusBarColor">#0B1423</item>
-        <item name="android:navigationBarColor">#0B1423</item>
+        <item name="colorPrimary">#A855F7</item>
+        <item name="colorPrimaryVariant">#7137D8</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#36D8F2</item>
+        <item name="colorSecondaryVariant">#168FA8</item>
+        <item name="colorOnSecondary">#06131D</item>
+        <item name="android:colorAccent">#8B5CF6</item>
+        <item name="android:windowBackground">#070B16</item>
+        <item name="android:statusBarColor">#070B16</item>
+        <item name="android:navigationBarColor">#070B16</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="materialButtonStyle">@style/MultiPlayerButton</item>
+        <item name="android:alertDialogTheme">@style/MultiPlayerDialog</item>
+    </style>
+
+    <style name="MultiPlayerButton" parent="Widget.MaterialComponents.Button">
+        <item name="backgroundTint">#7048E8</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="cornerRadius">18dp</item>
+        <item name="android:textAllCaps">false</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="rippleColor">#668B5CF6</item>
+    </style>
+
+    <style name="MultiPlayerDialog" parent="ThemeOverlay.MaterialComponents.MaterialAlertDialog">
+        <item name="colorSurface">#121A2B</item>
+        <item name="colorOnSurface">#F5F7FF</item>
+        <item name="colorPrimary">#A855F7</item>
+        <item name="android:windowBackground">#121A2B</item>
     </style>
 </resources>
