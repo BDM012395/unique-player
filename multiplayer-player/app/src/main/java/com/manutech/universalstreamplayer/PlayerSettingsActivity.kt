@@ -36,7 +36,7 @@ class PlayerSettingsActivity : AppCompatActivity() {
                 intArrayOf(0xFF29224B.toInt(), 0xFF182844.toInt(), 0xFF101A2C.toInt())
             ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665F5CEB) }
         }
-        header.addView(text("‹   BACK TO SETTINGS", 11f, 0xFF72E5F5.toInt()).apply {
+        header.addView(text(if (title == "Settings") "‹   CLOSE SETTINGS" else "‹   ALL SETTINGS", 11f, 0xFF72E5F5.toInt()).apply {
             letterSpacing = 0.08f
             setPadding(0, 0, 0, dp(18)); isClickable = true
             setOnClickListener { if (title == "Settings") finish() else showHome() }
@@ -50,7 +50,7 @@ class PlayerSettingsActivity : AppCompatActivity() {
         scroll.addView(page); root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f)); setContentView(root)
     }
 
-    private fun row(title: String, detail: String, action: () -> Unit = {}) {
+    private fun row(title: String, detail: String, markerText: String = "✦", action: () -> Unit = {}) {
         val item = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; setPadding(dp(17), dp(16), dp(17), dp(16))
             background = android.graphics.drawable.GradientDrawable(
@@ -61,7 +61,7 @@ class PlayerSettingsActivity : AppCompatActivity() {
         }
         val heading = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL }
         val marker = TextView(this).apply {
-            text = "✦"; textSize = 15f; gravity = android.view.Gravity.CENTER
+            text = markerText; textSize = 15f; gravity = android.view.Gravity.CENTER
             setTextColor(0xFF8DEBFA.toInt())
             background = android.graphics.drawable.GradientDrawable().apply { setColor(0x332E9DBA); cornerRadius = dp(10).toFloat() }
             layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply { rightMargin = dp(12) }
@@ -101,7 +101,26 @@ class PlayerSettingsActivity : AppCompatActivity() {
             Triple("Accessibility", "Text readability और control support", { showAccessibility() }),
             Triple("Privacy & Permissions", "App permissions और privacy जानकारी", { showPrivacy() })
         )
-        categories.forEach { (name, detail, action) -> row(name, detail, action) }
+        categories.forEach { (name, detail, action) ->
+            val marker = when (name) {
+                "Video Player" -> "▶"
+                "Audio" -> "♫"
+                "Subtitles" -> "CC"
+                "App language" -> "文"
+                "Download" -> "↓"
+                "Cache & Storage" -> "▤"
+                "Display" -> "◐"
+                "Accessibility" -> "◎"
+                "Privacy & Permissions" -> "◆"
+                else -> "✦"
+            }
+            row(name, detail, marker, action)
+        }
+        page.addView(text("MULTIPLAYER  •  PERSONAL MEDIA HUB", 9f, 0xFF7586A8.toInt()).apply {
+            gravity = android.view.Gravity.CENTER
+            letterSpacing = 0.12f
+            setPadding(0, dp(12), 0, dp(8))
+        })
     }
 
     private fun showVideo() {
