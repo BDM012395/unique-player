@@ -528,31 +528,24 @@ class MainActivity : AppCompatActivity() {
         Thread {
             var connection: java.net.HttpURLConnection? = null
             try {
-                // Use GitHub Contents API instead of raw CDN, which served stale latest.json.
-                val endpoint = "https://api.github.com/repos/BDM012395/unique-player/contents/multiplayer-latest.json?ref=multiplayer&nocache=" + System.currentTimeMillis()
+                // Read the tiny release manifest directly from GitHub's raw CDN.
+                // This avoids the slower Contents API response and Base64 decoding.
+                val endpoint = "https://raw.githubusercontent.com/BDM012395/unique-player/multiplayer/multiplayer-latest.json?nocache=" + System.currentTimeMillis()
                 connection = (java.net.URL(endpoint).openConnection() as java.net.HttpURLConnection).apply {
                     requestMethod = "GET"
                     instanceFollowRedirects = true
                     useCaches = false
-                    connectTimeout = 15000
-                    readTimeout = 20000
-                    setRequestProperty("Accept", "application/vnd.github+json")
-                    setRequestProperty("X-GitHub-Api-Version", "2022-11-28")
+                    connectTimeout = 8000
+                    readTimeout = 12000
                     setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
                     setRequestProperty("Pragma", "no-cache")
-                    setRequestProperty("User-Agent", "UniversalPlayer-UpdateChecker")
+                    setRequestProperty("User-Agent", "MultiPlayer-UpdateChecker")
                 }
                 val responseCode = connection.responseCode
                 if (responseCode !in 200..299) {
                     throw java.io.IOException("Update server HTTP $responseCode")
                 }
-                val apiBody = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                val apiResponse = JSONObject(apiBody)
-                val encodedManifest = apiResponse.optString("content", "").replace("\\n", "").trim()
-                if (encodedManifest.isBlank()) {
-                    throw IllegalStateException("GitHub update manifest content is empty.")
-                }
-                val body = String(android.util.Base64.decode(encodedManifest, android.util.Base64.DEFAULT), Charsets.UTF_8)
+                val body = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
                 val manifest = JSONObject(body)
                 val latestVersion = manifest.optString("version", "").trim()
                 val targetPackage = manifest.optString("packageName", "").trim()
@@ -604,27 +597,27 @@ class MainActivity : AppCompatActivity() {
                 uri.path.orEmpty().startsWith("/BDM012395/unique-player/releases/download/")) {
                 "The official GitHub APK download link is invalid."
             }
-            val fileName = "MultiPlayer-update-build-$expectedVersionCode.apk"
-            val request = android.app.DownloadManager.Request(uri).apply {
-                setTitle("MultiPlayer update")
-                setDescription("Downloading signed MultiPlayer update…")
-                setMimeType("application/vnd.android.package-archive")
-                setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setAllowedOverMetered(true)
-                setAllowedOverRoaming(false)
-                setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, fileName)
+            // Open the official release asset in Chrome so download progress is visible.
+            val chromeIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri).apply {
+                setPackage("com.android.chrome")
+                addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
             }
-            val manager = getSystemService(android.content.Context.DOWNLOAD_SERVICE) as android.app.DownloadManager
-            val downloadId = manager.enqueue(request)
-            button.isEnabled = false
-            button.text = "DOWNLOADING…"
-            statusView.text =
-                "MultiPlayer update डाउनलोड शुरू हो गया है।\n\n" +
-                "Chrome नहीं खुलेगा। Android Download Manager डाउनलोड को notification में दिखाएगा। " +
-                "पूरा होने पर उसी notification पर टैप करके Install करें।\n\n" +
-                "अगर notification हट जाए, तो फोन के Downloads folder में $fileName खोलें।"
-            Toast.makeText(this, "MultiPlayer update डाउनलोड शुरू हुआ।", Toast.LENGTH_LONG).show()
-            android.util.Log.i("MultiPlayerUpdate", "DownloadManager enqueued update id=$downloadId build=$expectedVersionCode")
+            try {
+                startActivity(chromeIntent)
+                button.isEnabled = false
+                button.text = "OPENED IN CHROME"
+                statusView.text =
+                    "Chrome में MultiPlayer APK डाउनलोड खुल गया है।\\n\\n" +
+                    "Chrome के Downloads में प्रगति देखें। डाउनलोड पूरा होने पर APK पर टैप करके Install करें।"
+                Toast.makeText(this, "Chrome में APK डाउनलोड शुरू करें।", Toast.LENGTH_LONG).show()
+                android.util.Log.i("MultiPlayerUpdate", "Opened official APK in Chrome build=$expectedVersionCode")
+            } catch (_: android.content.ActivityNotFoundException) {
+                val browserIntent = android.content.Intent(android.content.Intent.ACTION_VIEW, uri)
+                startActivity(android.content.Intent.createChooser(browserIntent, "Download MultiPlayer update"))
+                button.isEnabled = false
+                button.text = "OPENED IN BROWSER"
+                statusView.text = "Chrome उपलब्ध नहीं है। APK डाउनलोड करने के लिए दूसरा browser खुल गया है।"
+            }
         } catch (e: Exception) {
             button.isEnabled = true
             button.text = "DOWNLOAD AGAIN"
