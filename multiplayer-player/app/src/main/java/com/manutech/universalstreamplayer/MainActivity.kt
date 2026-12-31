@@ -3030,7 +3030,7 @@ private fun showAddLinkDialog() {
                 when (event.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         downRawX = event.rawX; downRawY = event.rawY
-                        startX = lp.leftMargin.toFloat(); startY = lp.topMargin.toFloat()
+                        startX = playerContainer.x; startY = playerContainer.y
                         true
                     }
                     android.view.MotionEvent.ACTION_MOVE -> {
