@@ -1,7 +1,7 @@
 {
-  "version": "1.3.3",
-  "versionCode": 34,
+  "version": "1.3.4",
+  "versionCode": 35,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.3/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.3.3 adds a persistent draggable floating video player across Home, Movies, Live TV, IPTV and Series. Switching sections no longer stops playback; selecting another stream replaces the current stream, and the floating player has a Close control. Preserves the existing application ID, namespace, and release signing identity."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.4/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.4 restores inline player placement within the active Home, Movies, Series, Live TV and IPTV section. Switching tabs stops and releases the previous playback session. Starting a title shows the player in the active section and scrolls it into view. Preserves application ID, namespace and release signing identity."
 }
