@@ -1,7 +1,7 @@
 {
-  "version": "1.2.8",
-  "versionCode": 29,
+  "version": "1.2.9",
+  "versionCode": 30,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.8/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.2.8 adds unified Home movie and series shelves, a rotating featured movie hero, and curated category rows. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.9/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.2.9 adds expanded metadata-driven discovery shelves for Movies and Series, including adventure, documentary, fantasy, historical, sports, and other curated categories. Shelves use explicit catalog metadata and do not infer genres from titles or poster artwork. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
 }
