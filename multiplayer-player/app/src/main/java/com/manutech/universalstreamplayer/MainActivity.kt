@@ -2168,7 +2168,9 @@ private fun showAddLinkDialog() {
             val haystack = (entry.genre + " " + entry.tags + " " + entry.language + " " + entry.country + " " + entry.industry).lowercase()
             return terms.any { term -> haystack.contains(term.lowercase()) }
         }
-        val heroItems = movies.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
+        // Home's featured carousel is shared by Movies and Series, not movie-only.
+        val allHomeMedia = (movies + series).distinctBy { it.id }
+        val heroItems = allHomeMedia.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
             .thenByDescending { it.year.toIntOrNull() ?: 0 }).take(7)
         if (heroHost != null && heroItems.isNotEmpty()) {
             val frame = FrameLayout(this).apply {
@@ -2204,7 +2206,7 @@ private fun showAddLinkDialog() {
             }
             overlay.addView(title)
             overlay.addView(TextView(this).apply {
-                text = "FEATURED MOVIE  •  WATCH NOW  ›"
+                text = "FEATURED ON MULTIPLAYER  •  WATCH NOW  ›"
                 textSize = 10f; letterSpacing = .08f; setTextColor(0xFFFFC94A.toInt())
                 setPadding(0, hdp(5), 0, 0)
             })
@@ -2231,7 +2233,7 @@ private fun showAddLinkDialog() {
             if (heroItems.size > 1) homeHeroHandler.postDelayed(tick, 5500L)
         }
 
-        fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String) {
+        fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String?) {
             if (items.isEmpty()) return
             val titleRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
@@ -2240,7 +2242,7 @@ private fun showAddLinkDialog() {
             titleRow.addView(TextView(this).apply {
                 text = heading; textSize = 17f; setTextColor(-1); typeface = android.graphics.Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, -2, 1f))
-            titleRow.addView(TextView(this).apply {
+            if (target != null) titleRow.addView(TextView(this).apply {
                 text = "MORE  ›"; textSize = 10f; letterSpacing = .08f; setTextColor(0xFFFFC94A.toInt())
                 setPadding(hdp(8), hdp(8), 0, hdp(8))
                 setOnClickListener { showRemoteMediaGrid(target) }
@@ -2271,6 +2273,12 @@ private fun showAddLinkDialog() {
             }
             strip.addView(row); host.addView(strip)
         }
+        // Combined Home shelves keep both content types discoverable together.
+        val latestMixed = allHomeMedia.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(18)
+        val trendingMixed = allHomeMedia.filter { it.trending || it.featured }
+            .ifEmpty { allHomeMedia.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 } }.take(18)
+        addHomeRow("Latest on MultiPlayer — Movies & Series", latestMixed, null)
+        addHomeRow("Trending Now — Movies & Series", trendingMixed, null)
         addHomeRow("Latest Movies", movies.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12), "Movies")
         addHomeRow("Latest Series", series.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12), "Series")
         addHomeRow("Trending Movies", movies.filter { it.trending || it.featured }.ifEmpty { movies.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 } }.take(12), "Movies")
