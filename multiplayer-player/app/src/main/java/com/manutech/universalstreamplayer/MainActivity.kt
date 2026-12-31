@@ -1643,6 +1643,7 @@ private fun showAddLinkDialog() {
 
         isIptvScreen = true
         iptvOriginalScrollParent = originalParent
+        (playerContainer.parent as? android.view.ViewGroup)?.removeView(playerContainer)
         originalParent.removeView(rootScroll)
 
         val screen = LinearLayout(this).apply {
@@ -1682,6 +1683,7 @@ private fun showAddLinkDialog() {
             setOnClickListener { openBottomSection("Home") }
         })
         screen.addView(header)
+        screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
 
         val categoryStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1973,7 +1975,9 @@ private fun showAddLinkDialog() {
         iptvScreenContainer = null
         val originalParent = iptvOriginalScrollParent
         if (originalParent != null) {
+            (playerContainer.parent as? android.view.ViewGroup)?.removeView(playerContainer)
             originalParent.addView(rootScroll, android.view.ViewGroup.LayoutParams(-1, -1))
+            rootContent.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, (230 * resources.displayMetrics.density).toInt()))
             for (index in 0 until rootContent.childCount) rootContent.getChildAt(index).visibility = View.VISIBLE
         }
     }
@@ -2951,113 +2955,26 @@ private fun showAddLinkDialog() {
         }
     }
 
-    private var floatingPlayerHandle: LinearLayout? = null
-    private var floatingPlayerExpanded = false
-
-    // The player is a single app-wide overlay attached to rootFrame, not to an individual tab.
     private fun attachPlayerToCatalogScreen(screen: LinearLayout) {
-        ensureFloatingPlayerAttached()
+        if (sectionPlayerOriginalParent != null) return
+        val parent = playerContainer.parent as? ViewGroup ?: return
+        sectionPlayerOriginalParent = parent
+        sectionPlayerOriginalIndex = parent.indexOfChild(playerContainer)
+        sectionPlayerOriginalParams = playerContainer.layoutParams
+        parent.removeView(playerContainer)
+        screen.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, dp(220)))
+        playerContainer.visibility = View.VISIBLE
     }
 
     private fun restorePlayerFromCatalogScreen() {
-        ensureFloatingPlayerAttached()
-    }
-
-    private fun ensureFloatingPlayerAttached() {
-        if (!::rootFrame.isInitialized || !::playerContainer.isInitialized) return
-        (playerContainer.parent as? ViewGroup)?.let { parent ->
-            if (parent !== rootFrame) parent.removeView(playerContainer)
-        }
-        if (playerContainer.parent !== rootFrame) {
-            val params = FrameLayout.LayoutParams(dp(244), dp(158),
-                android.view.Gravity.TOP or android.view.Gravity.END).apply {
-                topMargin = dp(76)
-                marginEnd = dp(10)
-            }
-            rootFrame.addView(playerContainer, params)
-        } else {
-            playerContainer.layoutParams = (playerContainer.layoutParams as? FrameLayout.LayoutParams)
-                ?: FrameLayout.LayoutParams(dp(244), dp(158), android.view.Gravity.TOP or android.view.Gravity.END)
-        }
-        playerContainer.visibility = View.VISIBLE
-        playerContainer.elevation = dp(24).toFloat()
-        playerContainer.setBackgroundColor(android.graphics.Color.BLACK)
-        if (floatingPlayerHandle == null) {
-            val handle = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(dp(8), 0, dp(4), 0)
-                setBackgroundColor(0xE6172235.toInt())
-                elevation = dp(26).toFloat()
-            }
-            val dragLabel = TextView(this).apply {
-                text = "⋮⋮  NOW PLAYING  •  DRAG"
-                textSize = 9f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                setTextColor(android.graphics.Color.WHITE)
-                gravity = android.view.Gravity.CENTER_VERTICAL
-            }
-            handle.addView(dragLabel, LinearLayout.LayoutParams(0, -1, 1f))
-            val close = TextView(this).apply {
-                text = "✕"
-                textSize = 16f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                gravity = android.view.Gravity.CENTER
-                setTextColor(0xFFFFC94A.toInt())
-                setPadding(dp(10), 0, dp(8), 0)
-                contentDescription = "Close floating player"
-                setOnClickListener {
-                    synchronized(this@MainActivity) { playbackRequestGeneration++ }
-                    player?.let { exo ->
-                        exo.playWhenReady = false
-                        exo.stop()
-                        exo.clearMediaItems()
-                    }
-                    playerContainer.visibility = View.GONE
-                    findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
-                }
-            }
-            handle.addView(close, LinearLayout.LayoutParams(-2, -1))
-            playerContainer.addView(handle, FrameLayout.LayoutParams(-1, dp(30), android.view.Gravity.TOP))
-            floatingPlayerHandle = handle
-            var downRawX = 0f
-            var downRawY = 0f
-            var startX = 0f
-            var startY = 0f
-            handle.setOnTouchListener { view, event ->
-                val lp = playerContainer.layoutParams as? FrameLayout.LayoutParams
-                    ?: return@setOnTouchListener false
-                when (event.actionMasked) {
-                    android.view.MotionEvent.ACTION_DOWN -> {
-                        downRawX = event.rawX; downRawY = event.rawY
-                        startX = playerContainer.x; startY = playerContainer.y
-                        true
-                    }
-                    android.view.MotionEvent.ACTION_MOVE -> {
-                        val parentWidth = rootFrame.width
-                        val parentHeight = rootFrame.height
-                        val nextX = (startX + event.rawX - downRawX).toInt()
-                        val nextY = (startY + event.rawY - downRawY).toInt()
-                        lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
-                        lp.leftMargin = nextX.coerceIn(0, (parentWidth - playerContainer.width).coerceAtLeast(0))
-                        lp.topMargin = nextY.coerceIn(0, (parentHeight - playerContainer.height).coerceAtLeast(0))
-                        playerContainer.layoutParams = lp
-                        true
-                    }
-                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> true
-                    else -> false
-                }
-            }
-        }
-        if (::bottomNavigation.isInitialized) bottomNavigation.bringToFront()
-        playerContainer.bringToFront()
-        floatingPlayerHandle?.bringToFront()
-    }
-
-    private fun restoreFloatingPlayerOnTop() {
-        if ((player?.mediaItemCount ?: 0) <= 0 || player?.playWhenReady != true) return
-        ensureFloatingPlayerAttached()
-        playerContainer.visibility = View.VISIBLE
+        val parent = sectionPlayerOriginalParent ?: return
+        (playerContainer.parent as? ViewGroup)?.removeView(playerContainer)
+        val index = sectionPlayerOriginalIndex.coerceIn(0, parent.childCount)
+        val params = sectionPlayerOriginalParams ?: ViewGroup.LayoutParams(-1, dp(220))
+        parent.addView(playerContainer, index, params)
+        sectionPlayerOriginalParent = null
+        sectionPlayerOriginalIndex = -1
+        sectionPlayerOriginalParams = null
     }
 
     private fun closeIndependentCatalogScreen() {
@@ -3071,8 +2988,25 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
-        // Keep the single shared player alive while browsing between sections.
-        // Only selecting another stream or pressing the floating Close control stops playback.
+        // Switching sections closes the current playback session, as expected.
+        val previousSection = activeBottomSection
+        if (previousSection != section && !isInPictureInPictureMode &&
+            (player?.mediaItemCount ?: 0) > 0) {
+            synchronized(this) { playbackRequestGeneration++ }
+            player?.let { exo ->
+                exo.playWhenReady = false
+                exo.stop()
+                exo.clearMediaItems()
+                exo.release()
+            }
+            player = null
+            pv.player = null
+            playerContainer.visibility = View.GONE
+            findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+            backgroundAudioOnly = false
+            playerControlsLocked = false
+            isExternalPlayerOnly = false
+        }
         // Every navigation action supersedes callbacks started by the previous section.
         val navigationRequest = ++sectionNavigationGeneration
         activeBottomSection = section
@@ -3081,13 +3015,11 @@ private fun showAddLinkDialog() {
         closeIndependentCatalogScreen()
         if (section == "Home") {
             rootScroll.visibility = View.VISIBLE
-            restoreFloatingPlayerOnTop()
             return
         }
         if (section == "IPTV") {
             showIptvCategories()
             bottomNavigation.bringToFront()
-            restoreFloatingPlayerOnTop()
             return
         }
         val category = when (section) {
@@ -3102,7 +3034,6 @@ private fun showAddLinkDialog() {
             }
             showRemoteMediaGrid(category)
             bottomNavigation.bringToFront()
-            restoreFloatingPlayerOnTop()
         }
     }
 
@@ -3542,6 +3473,13 @@ private fun showAddLinkDialog() {
             setOnClickListener {
                 detailDialog.dismiss()
                 stopPreviousPlaybackForIncomingLink()
+                sectionScreenContainer?.let { screen ->
+                    attachPlayerToCatalogScreen(screen)
+                } ?: run {
+                    rootScroll.visibility = View.VISIBLE
+                    playerContainer.visibility = View.VISIBLE
+                    rootScroll.post { rootScroll.smoothScrollTo(0, playerContainer.top) }
+                }
                 setPlayerOnlyVisible(true)
                 if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
                 else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
@@ -4582,8 +4520,6 @@ private fun showAddLinkDialog() {
         currentPlaybackUri = uri
         currentPlaybackHeaders = requestHeaders.toMap()
         if (uri.scheme !in listOf("http","https","content","file")) { status.text = "Unsupported URL."; return }
-        ensureFloatingPlayerAttached()
-        playerContainer.visibility = View.VISIBLE
         val path = uri.path.orEmpty().lowercase()
         val isDashManifest = path.substringBefore('?').endsWith(".mpd") ||
             mimeOverride?.contains("dash+xml", true) == true
