@@ -92,6 +92,11 @@ class MainActivity : AppCompatActivity() {
     private var fullscreenOriginalIndex: Int = -1
     private var fullscreenOriginalLayoutParams: android.view.ViewGroup.LayoutParams? = null
     private var fullscreenOriginalResizeMode: Int? = null
+    // Keeps catalog playback beside the selected title instead of jumping to the home-page player.
+    private var inlinePlayerOriginalParent: ViewGroup? = null
+    private var inlinePlayerOriginalIndex: Int = -1
+    private var inlinePlayerOriginalLayoutParams: ViewGroup.LayoutParams? = null
+    private var inlinePlayerHost: ViewGroup? = null
     private var videoZoom = 1f
     private var gestureStartX = 0f
     private var gestureStartY = 0f
@@ -2959,6 +2964,38 @@ private fun showAddLinkDialog() {
     }
 
 
+    private fun attachPlayerToInlineHost(host: LinearLayout) {
+        if (inlinePlayerHost === host && playerContainer.parent === host) return
+        if (inlinePlayerHost != null) restorePlayerFromInlineHost()
+        val parent = playerContainer.parent as? ViewGroup ?: return
+        inlinePlayerOriginalParent = parent
+        inlinePlayerOriginalIndex = parent.indexOfChild(playerContainer)
+        inlinePlayerOriginalLayoutParams = playerContainer.layoutParams
+        parent.removeView(playerContainer)
+        host.addView(playerContainer, 1, LinearLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(220)
+        ))
+        inlinePlayerHost = host
+        playerContainer.visibility = View.VISIBLE
+        findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+    }
+
+    private fun restorePlayerFromInlineHost() {
+        val host = inlinePlayerHost ?: return
+        (playerContainer.parent as? ViewGroup)?.removeView(playerContainer)
+        val parent = inlinePlayerOriginalParent
+        if (parent != null && playerContainer.parent == null) {
+            val index = inlinePlayerOriginalIndex.coerceIn(0, parent.childCount)
+            val params = inlinePlayerOriginalLayoutParams
+                ?: ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(220))
+            parent.addView(playerContainer, index, params)
+        }
+        inlinePlayerHost = null
+        inlinePlayerOriginalParent = null
+        inlinePlayerOriginalIndex = -1
+        inlinePlayerOriginalLayoutParams = null
+    }
+
     private fun showRemoteMediaDetails(entry: RemoteMediaEntry) {
         val detailDialog = Dialog(this)
         val content = LinearLayout(this).apply {
@@ -3045,8 +3082,10 @@ private fun showAddLinkDialog() {
         buttons.addView(Button(this).apply {
             text = "PLAY"
             setOnClickListener {
-                detailDialog.dismiss()
+                // Keep the details panel open and move the actual PlayerView directly
+                // beneath this title. Playback therefore starts in-place with no page scroll.
                 stopPreviousPlaybackForIncomingLink()
+                attachPlayerToInlineHost(content)
                 setPlayerOnlyVisible(true)
                 if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
                 else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
@@ -3060,6 +3099,16 @@ private fun showAddLinkDialog() {
         content.addView(buttons)
         val scroll = ScrollView(this).apply { addView(content) }
         detailDialog.setContentView(scroll)
+        detailDialog.setOnDismissListener {
+            if (inlinePlayerHost === content) {
+                // Closing the details panel closes its inline playback surface cleanly.
+                player?.pause()
+                restorePlayerFromInlineHost()
+                setPlayerOnlyVisible(true)
+                playerContainer.visibility = View.GONE
+                findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+            }
+        }
         detailDialog.show()
         detailDialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
         detailDialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.92f).toInt(),
@@ -4396,12 +4445,11 @@ private fun showAddLinkDialog() {
             status.text = "Loading media…"
             status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
             playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
-            if (isVideoMedia) {
-                // Video selections can happen deep in a provider/playlist list. Bring the
-                // embedded player into view automatically instead of making the user scroll
-                // back to the top to find the playback surface.
+            if (isVideoMedia && inlinePlayerHost == null) {
+                // Keep legacy home/playlist playback visible, but never auto-scroll when
+                // the selected catalog item's own details panel hosts the player.
                 rootScroll.post {
-                    if (!isFinishing && !isDestroyed && playerContainer.visibility == View.VISIBLE) {
+                    if (!isFinishing && !isDestroyed && playerContainer.visibility == View.VISIBLE && inlinePlayerHost == null) {
                         val playerBounds = Rect()
                         playerContainer.getDrawingRect(playerBounds)
                         rootScroll.offsetDescendantRectToMyCoords(playerContainer, playerBounds)
