@@ -3022,6 +3022,7 @@ private fun showAddLinkDialog() {
             splitMetadata(entry.genre).forEach { result.add("Genre" to it) }
             splitMetadata(entry.language).forEach { result.add("Language" to it) }
             splitMetadata(entry.country).forEach { result.add("Country" to it) }
+            splitMetadata(entry.industry).forEach { result.add("Industry" to it) }
             splitMetadata(entry.tags).forEach { tag ->
                 val normalized = tag.trim()
                 if (normalized.isNotBlank()) result.add("Collection" to normalized)
@@ -3073,9 +3074,48 @@ private fun showAddLinkDialog() {
 
             val featured = browseEntries.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12)
             if (featured.isNotEmpty()) addPosterRow(
-                if (category == "Movies") "Recently Added Movies" else "Popular Series",
+                if (category == "Movies") "Latest Movies" else "Latest Series",
                 featured
             ) { render(search.text.toString(), "", "") }
+
+            val curated = if (category == "Movies") listOf(
+                "Bollywood" to listOf("industry:bollywood", "language:hindi"),
+                "Hollywood" to listOf("industry:hollywood", "tag:hollywood"),
+                "South Indian" to listOf("industry:south indian", "language:tamil", "language:telugu", "language:malayalam", "language:kannada"),
+                "Horror Movies" to listOf("genre:horror"),
+                "Action Movies" to listOf("genre:action"),
+                "Thriller & Mystery" to listOf("genre:thriller", "genre:mystery", "genre:crime"),
+                "Romance" to listOf("genre:romance", "genre:romantic"),
+                "Comedy" to listOf("genre:comedy"),
+                "Sci-Fi & Fantasy" to listOf("genre:sci-fi", "genre:science fiction", "genre:fantasy"),
+                "Animation" to listOf("genre:animation"),
+                "Family Movies" to listOf("genre:family")
+            ) else listOf(
+                "Popular Series" to listOf("tag:popular", "tag:trending", "tag:featured"),
+                "Hindi Series" to listOf("language:hindi"),
+                "Korean Series" to listOf("language:korean", "country:korea"),
+                "International Series" to listOf("tag:international"),
+                "Crime & Thriller" to listOf("genre:crime", "genre:thriller", "genre:mystery"),
+                "Action" to listOf("genre:action"),
+                "Romance & Drama" to listOf("genre:romance", "genre:drama"),
+                "Comedy" to listOf("genre:comedy")
+            )
+            curated.forEach { (heading, rules) ->
+                val matches = browseEntries.filter { entry -> rules.any { rule ->
+                    val parts = rule.split(":", limit = 2)
+                    val values = when (parts[0]) {
+                        "industry" -> entry.industry
+                        "language" -> entry.language
+                        "country" -> entry.country
+                        "genre" -> entry.genre
+                        else -> entry.tags
+                    }
+                    splitMetadata(values).any { it.contains(parts[1], true) }
+                } }
+                if (matches.isNotEmpty()) addPosterRow(heading, matches.take(30)) {
+                    render(search.text.toString(), "", "")
+                }
+            }
 
             orderedGroups.forEach { group ->
                 val kind = group.key.first
