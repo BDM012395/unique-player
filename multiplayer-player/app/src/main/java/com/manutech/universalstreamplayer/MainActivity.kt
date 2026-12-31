@@ -2028,7 +2028,9 @@ private fun showAddLinkDialog() {
         val isPlaylist: Boolean = false,
         val playbackConfigId: String = "",
         val seriesName: String = "",
-        val seasonName: String = ""
+        val seasonName: String = "",
+        val country: String = "",
+        val tags: String = ""
     )
 
     private val remoteMediaEntries = mutableListOf<RemoteMediaEntry>()
@@ -2121,7 +2123,9 @@ private fun showAddLinkDialog() {
                             item.optBoolean("playlist", false),
                             playbackConfigId,
                             item.optString("seriesName").trim(),
-                            item.optString("seasonName").trim()
+                            item.optString("seasonName").trim(),
+                            item.optString("country").trim().ifBlank { item.optString("originCountry").trim() }.ifBlank { item.optString("productionCountry").trim() },
+                            item.optString("tags").trim()
                         ))
                     }
                 }
@@ -2322,7 +2326,9 @@ private fun showAddLinkDialog() {
                         item.optString("episode").ifBlank { item.optString("episodeNumber") }, item.optString("episodeTitle"),
                         item.optString("genre"), item.optString("director"), item.optString("cast"), item.optString("language"),
                         mediaPlaybackValue(item, stream), item.optBoolean("playlist", false), playbackConfigId,
-                        item.optString("seriesName").trim(), item.optString("seasonName").trim()
+                        item.optString("seriesName").trim(), item.optString("seasonName").trim(),
+                        item.optString("country").trim().ifBlank { item.optString("originCountry").trim() }.ifBlank { item.optString("productionCountry").trim() },
+                        item.optString("tags").trim()
                     ))
                 }
             }
@@ -2987,65 +2993,138 @@ private fun showAddLinkDialog() {
             else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
             else playSavedStream(entry.playbackValue, entry.title, isMovieContent = category == "Movies")
         }
-        fun render(queryText: String = "") {
+        lateinit var render: (String, String, String) -> Unit
+        lateinit var renderEntries: (List<RemoteMediaEntry>, List<RemoteMediaEntry>) -> Unit
+        lateinit var addPosterRow: (String, List<RemoteMediaEntry>, () -> Unit) -> Unit
+
+        fun splitMetadata(raw: String): List<String> =
+            raw.split(",", ";", "|", "/").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
+
+        fun categoryValues(entry: RemoteMediaEntry): List<Pair<String, String>> {
+            val result = mutableListOf<Pair<String, String>>()
+            splitMetadata(entry.genre).forEach { result.add("Genre" to it) }
+            splitMetadata(entry.language).forEach { result.add("Language" to it) }
+            splitMetadata(entry.country).forEach { result.add("Country" to it) }
+            splitMetadata(entry.tags).forEach { tag ->
+                val normalized = tag.trim()
+                if (normalized.isNotBlank()) result.add("Collection" to normalized)
+            }
+            return result.distinctBy { it.first.lowercase() + "|" + it.second.lowercase() }
+        }
+
+        render = fun(queryText: String, selectedKind: String, selectedValue: String) {
             content.removeAllViews()
             val query = queryText.trim()
             val filtered = entries.filter {
                 query.isBlank() || it.title.contains(query, true) || it.genre.contains(query, true) ||
-                    it.language.contains(query, true) || it.episodeTitle.contains(query, true)
+                    it.language.contains(query, true) || it.country.contains(query, true) ||
+                    it.tags.contains(query, true) || it.episodeTitle.contains(query, true)
             }
+            if (query.isNotBlank() || selectedKind.isNotBlank()) {
+                val selected = if (selectedKind.isBlank()) filtered else filtered.filter { entry ->
+                    categoryValues(entry).any { it.first.equals(selectedKind, true) && it.second.equals(selectedValue, true) }
+                }
+                if (selectedKind.isNotBlank()) {
+                    content.addView(TextView(this).apply {
+                        text = "‹  ALL CATEGORIES"
+                        textSize = 12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        setTextColor(0xFFB69BFF.toInt()); setPadding(dp(4), dp(5), dp(4), dp(12))
+                        setOnClickListener { render(search.text.toString(), "", "") }
+                    })
+                }
+                renderEntries(selected, selected)
+                return
+            }
+
+            val browseEntries = if (category == "Series") {
+                filtered.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }
+                    .toSortedMap(String.CASE_INSENSITIVE_ORDER).values.mapNotNull { it.firstOrNull() }
+            } else filtered.distinctBy { it.id }
+
+            val categoryGroups = linkedMapOf<Pair<String, String>, MutableList<RemoteMediaEntry>>()
+            browseEntries.forEach { entry ->
+                categoryValues(entry).forEach { key ->
+                    categoryGroups.getOrPut(key) { mutableListOf() }.add(entry)
+                }
+            }
+            val orderedGroups = categoryGroups.entries
+                .filter { it.value.isNotEmpty() }
+                .sortedWith(compareBy<Map.Entry<Pair<String, String>, MutableList<RemoteMediaEntry>>>(
+                    { when (it.key.first) { "Genre" -> 0; "Language" -> 1; "Country" -> 2; else -> 3 } },
+                    { it.key.second.lowercase() }
+                ))
+
+            val featured = browseEntries.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12)
+            if (featured.isNotEmpty()) addPosterRow(
+                if (category == "Movies") "Recently Added Movies" else "Popular Series",
+                featured
+            ) { render(search.text.toString(), "", "") }
+
+            orderedGroups.forEach { group ->
+                val kind = group.key.first
+                val value = group.key.second
+                val heading = when (kind) {
+                    "Genre" -> value
+                    "Language" -> "$value Language"
+                    "Country" -> "$value"
+                    else -> value
+                }
+                addPosterRow(heading, group.value.distinctBy { if (category == "Series") it.seriesName.ifBlank { it.title } else it.id }.take(30)) {
+                    render(search.text.toString(), kind, value)
+                }
+            }
+            if (orderedGroups.isEmpty() && featured.isEmpty()) content.addView(TextView(this).apply {
+                text = "अभी कैटेगरी बनाने के लिए Genre, Language या Country metadata उपलब्ध नहीं है।"
+                textSize = 14f; setTextColor(0xFFB8C4D3.toInt()); setPadding(dp(12), dp(22), dp(12), dp(22))
+            })
+        }
+
+        renderEntries = fun(selected: List<RemoteMediaEntry>, allEntries: List<RemoteMediaEntry>) {
             if (category == "Series") {
-                val groups = filtered.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                val groups = selected.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
                 groups.forEach { (seriesName, episodes) ->
                     val card = LinearLayout(this).apply {
-                        orientation = LinearLayout.HORIZONTAL
-                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                         setPadding(dp(9), dp(9), dp(9), dp(9))
                         background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(0xFF18243A.toInt()); cornerRadius = dp(14).toFloat()
-                            setStroke(dp(1), 0x443C5278)
+                            setColor(0xFF18243A.toInt()); cornerRadius = dp(14).toFloat(); setStroke(dp(1), 0x443C5278)
                         }
                     }
                     val poster = ImageView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(76), dp(100))
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = LinearLayout.LayoutParams(dp(76), dp(100)); scaleType = ImageView.ScaleType.CENTER_CROP
                         setBackgroundColor(0xFF263653.toInt())
                     }
                     loadRemoteSeriesPoster(poster, episodes.firstOrNull { it.posterUrl.isNotBlank() }?.posterUrl.orEmpty(), 100)
                     card.addView(poster)
                     card.addView(LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(12), 0, 0, 0)
+                        orientation = LinearLayout.VERTICAL; setPadding(dp(12), 0, 0, 0)
                         addView(TextView(this@MainActivity).apply {
-                            text = seriesName; textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
-                            setTextColor(-1)
+                            text = seriesName; textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD; setTextColor(-1)
                         })
                         addView(TextView(this@MainActivity).apply {
                             text = "${episodes.map { remoteSeasonLabel(it) }.distinct().size} Seasons  •  ${episodes.size} Episodes"
                             textSize = 11f; setTextColor(0xFF9EADBF.toInt()); setPadding(0, dp(5), 0, 0)
                         })
                         addView(TextView(this@MainActivity).apply {
-                            text = "VIEW EPISODES  ›"; textSize = 10f; setTextColor(0xFFFFC94A.toInt())
-                            setPadding(0, dp(9), 0, 0)
+                            text = "VIEW EPISODES  ›"; textSize = 10f; setTextColor(0xFFFFC94A.toInt()); setPadding(0, dp(9), 0, 0)
                         })
                     }, LinearLayout.LayoutParams(0, -2, 1f))
                     card.setOnClickListener {
                         content.removeAllViews()
                         content.addView(TextView(this).apply {
-                            text = "‹  ALL SERIES"; textSize = 12f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                            text = "‹  ALL SERIES"; textSize = 12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
                             setTextColor(0xFFFFC94A.toInt()); setPadding(dp(4), dp(5), dp(4), dp(14))
-                            setOnClickListener { render(search.text.toString()) }
+                            setOnClickListener { render(search.text.toString(), "", "") }
                         })
                         episodes.groupBy { remoteSeasonLabel(it) }.toSortedMap().forEach { (season, seasonEpisodes) ->
                             content.addView(TextView(this).apply {
-                                text = season; textSize = 15f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                                text = season; textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
                                 setTextColor(0xFFB69BFF.toInt()); setPadding(dp(4), dp(10), dp(4), dp(7))
                             })
                             seasonEpisodes.sortedBy { it.episode.toIntOrNull() ?: Int.MAX_VALUE }.forEach { episode ->
                                 content.addView(TextView(this).apply {
                                     text = "▶  ${episode.episodeTitle.ifBlank { episode.title }}"
-                                    textSize = 13f; setTextColor(-1)
-                                    setPadding(dp(12), dp(12), dp(8), dp(12))
+                                    textSize = 13f; setTextColor(-1); setPadding(dp(12), dp(12), dp(8), dp(12))
                                     background = android.graphics.drawable.GradientDrawable().apply {
                                         setColor(0xFF172238.toInt()); cornerRadius = dp(10).toFloat()
                                     }
@@ -3057,40 +3136,35 @@ private fun showAddLinkDialog() {
                     content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
                 }
             } else if (category == "Live TV & Sports") {
-                filtered.forEach { entry ->
-                    val row = TextView(this).apply {
+                selected.forEach { entry ->
+                    content.addView(TextView(this).apply {
                         text = "▶  ${entry.title}"; textSize = 14f; setTextColor(-1)
                         setPadding(dp(14), dp(14), dp(12), dp(14))
                         background = android.graphics.drawable.GradientDrawable().apply {
                             setColor(0xFF18243A.toInt()); cornerRadius = dp(12).toFloat()
                         }
                         setOnClickListener { playEntry(entry) }
-                    }
-                    content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                    }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
                 }
             } else {
                 val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
                 val cardWidth = (resources.displayMetrics.widthPixels - dp(38)) / 2
-                filtered.forEach { entry ->
+                selected.forEach { entry ->
                     val card = LinearLayout(this).apply {
-                        orientation = LinearLayout.VERTICAL
-                        setPadding(dp(5), dp(5), dp(5), dp(8))
+                        orientation = LinearLayout.VERTICAL; setPadding(dp(5), dp(5), dp(5), dp(8))
                         background = android.graphics.drawable.GradientDrawable().apply {
-                            setColor(0xFF18243A.toInt()); cornerRadius = dp(13).toFloat()
-                            setStroke(dp(1), 0x443C5278)
+                            setColor(0xFF18243A.toInt()); cornerRadius = dp(13).toFloat(); setStroke(dp(1), 0x443C5278)
                         }
                         setOnClickListener { playEntry(entry) }
                     }
                     val poster = ImageView(this).apply {
-                        layoutParams = LinearLayout.LayoutParams(-1, dp(190))
-                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(190)); scaleType = ImageView.ScaleType.CENTER_CROP
                         setBackgroundColor(0xFF263653.toInt())
                     }
                     loadRemoteSeriesPoster(poster, entry.posterUrl, 190)
                     card.addView(poster)
                     card.addView(TextView(this).apply {
-                        text = entry.title; textSize = 12f; maxLines = 2
-                        setTextColor(-1); setPadding(dp(4), dp(7), dp(4), 0)
+                        text = entry.title; textSize = 12f; maxLines = 2; setTextColor(-1); setPadding(dp(4), dp(7), dp(4), 0)
                     })
                     grid.addView(card, android.widget.GridLayout.LayoutParams().apply {
                         width = cardWidth; height = -2; setMargins(dp(3), dp(3), dp(3), dp(8))
@@ -3098,17 +3172,65 @@ private fun showAddLinkDialog() {
                 }
                 content.addView(grid)
             }
-            if (filtered.isEmpty()) content.addView(TextView(this).apply {
-                text = "इस सेक्शन में अभी कोई कंटेंट उपलब्ध नहीं है।"
+            if (selected.isEmpty()) content.addView(TextView(this).apply {
+                text = "इस कैटेगरी में अभी कोई कंटेंट उपलब्ध नहीं है।"
                 textSize = 14f; setTextColor(0xFFB8C4D3.toInt()); setPadding(dp(12), dp(22), dp(12), dp(22))
             })
         }
+
+        addPosterRow = fun(title: String, rowEntries: List<RemoteMediaEntry>, onMore: () -> Unit) {
+            if (rowEntries.isEmpty()) return
+            val titleRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(2), dp(12), dp(2), dp(7))
+            }
+            titleRow.addView(TextView(this).apply {
+                text = title; textSize = 17f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(0xFFB69BFF.toInt())
+            }, LinearLayout.LayoutParams(0, -2, 1f))
+            titleRow.addView(TextView(this).apply {
+                text = "MORE  ›"; textSize = 11f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(0xFFFFFFFF.toInt()); setPadding(dp(8), dp(8), dp(2), dp(8))
+                setOnClickListener { onMore() }
+            })
+            content.addView(titleRow)
+            val horizontal = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false; clipToPadding = false
+            }
+            val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+            rowEntries.forEach { entry ->
+                val card = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(4), dp(4), dp(8), dp(5))
+                    isClickable = true; isFocusable = true
+                    setOnClickListener {
+                        if (category == "Series") {
+                            val matching = entries.filter { it.seriesName.ifBlank { it.title }.equals(entry.seriesName.ifBlank { entry.title }, true) }
+                            renderEntries(matching, entries)
+                        } else showRemoteMediaDetails(entry)
+                    }
+                }
+                val poster = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(dp(116), dp(164)); scaleType = ImageView.ScaleType.CENTER_CROP
+                    setBackgroundColor(0xFF20283A.toInt()); contentDescription = entry.title
+                }
+                loadRemoteSeriesPoster(poster, entry.posterUrl, 164)
+                card.addView(poster)
+                card.addView(TextView(this).apply {
+                    text = entry.title; textSize = 12f; maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF3F5FA.toInt())
+                    setPadding(dp(2), dp(5), dp(2), 0)
+                }, LinearLayout.LayoutParams(dp(116), -2))
+                row.addView(card)
+            }
+            horizontal.addView(row)
+            content.addView(horizontal)
+        }
         search.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty(), "", "") }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        render()
+        render("", "", "")
         sectionScreenContainer = screen
         rootFrame.addView(screen, FrameLayout.LayoutParams(-1, -1))
         bottomNavigation.bringToFront()
