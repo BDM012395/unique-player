@@ -3084,8 +3084,8 @@ private fun showAddLinkDialog() {
             setOnClickListener {
                 // Keep the details panel open and move the actual PlayerView directly
                 // beneath this title. Playback therefore starts in-place with no page scroll.
-                attachPlayerToInlineHost(content)
                 stopPreviousPlaybackForIncomingLink()
+                attachPlayerToInlineHost(content)
                 setPlayerOnlyVisible(true)
                 if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
                 else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
