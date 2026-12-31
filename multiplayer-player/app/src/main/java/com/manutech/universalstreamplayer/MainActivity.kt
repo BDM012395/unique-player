@@ -2988,8 +2988,7 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
-        // Playback belongs to the section that launched it. Switching tabs stops and
-        // releases that session so it cannot remain visible on Home or another tab.
+        // Switching sections closes the current playback session, as expected.
         val previousSection = activeBottomSection
         if (previousSection != section && !isInPictureInPictureMode &&
             (player?.mediaItemCount ?: 0) > 0) {
@@ -4977,6 +4976,10 @@ private fun showAddLinkDialog() {
         url.clearFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         isFullscreen = true
+        bottomNavigation.visibility = View.GONE
+        // The app-level bottom navigation is a sibling overlay of rootScroll, so hiding
+        // the browsing page alone leaves the category bar over the video in landscape.
+        bottomNavigation.visibility = View.GONE
         findViewById<View>(R.id.start_io_banner_container)?.visibility = View.GONE
         savedRootContentPadding = intArrayOf(rootContent.paddingLeft, rootContent.paddingTop, rootContent.paddingRight, rootContent.paddingBottom)
         savedRootScrollPadding = intArrayOf(rootScroll.paddingLeft, rootScroll.paddingTop, rootScroll.paddingRight, rootScroll.paddingBottom)
@@ -5022,6 +5025,7 @@ private fun showAddLinkDialog() {
     private fun exitFullscreen() {
         if (!isFullscreen) return
         isFullscreen = false
+        bottomNavigation.visibility = View.VISIBLE
         findViewById<View>(R.id.start_io_banner_container)?.visibility = View.VISIBLE
         androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
         window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
