@@ -4396,6 +4396,19 @@ private fun showAddLinkDialog() {
             status.text = "Loading media…"
             status.visibility = if (isVideoMedia) View.GONE else View.VISIBLE
             playerContainer.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
+            if (isVideoMedia) {
+                // Video selections can happen deep in a provider/playlist list. Bring the
+                // embedded player into view automatically instead of making the user scroll
+                // back to the top to find the playback surface.
+                rootScroll.post {
+                    if (!isFinishing && !isDestroyed && playerContainer.visibility == View.VISIBLE) {
+                        val playerBounds = Rect()
+                        playerContainer.getDrawingRect(playerBounds)
+                        rootScroll.offsetDescendantRectToMyCoords(playerContainer, playerBounds)
+                        rootScroll.smoothScrollTo(0, playerBounds.top.coerceAtLeast(0))
+                    }
+                }
+            }
             findViewById<TextView>(R.id.player_section_title)?.visibility = if (isVideoMedia) View.VISIBLE else View.GONE
             exo.setMediaItem(item); exo.prepare(); exo.playWhenReady = true
             // Start video in the embedded player area on Home/IPTV.
