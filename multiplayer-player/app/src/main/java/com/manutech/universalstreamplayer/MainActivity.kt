@@ -2237,6 +2237,11 @@ private fun showAddLinkDialog() {
 
         fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String?) {
             if (items.isEmpty()) return
+            val displayItems = if (target == "Series") {
+                items.groupBy { remoteSeriesName(it) }.values.mapNotNull { group ->
+                    group.firstOrNull { it.posterUrl.isNotBlank() } ?: group.firstOrNull()
+                }
+            } else items
             val titleRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(0, hdp(14), 0, hdp(7))
@@ -2252,11 +2257,17 @@ private fun showAddLinkDialog() {
             host.addView(titleRow)
             val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            items.distinctBy { if (target == "Series") it.seriesName.ifBlank { it.id } else it.id }.take(30).forEach { entry ->
+            displayItems.distinctBy { if (target == "Series") remoteSeriesName(it) else it.id }.take(30).forEach { entry ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(hdp(4), hdp(4), hdp(10), hdp(5))
                     isClickable = true; isFocusable = true
-                    setOnClickListener { showRemoteMediaDetails(entry) }
+                    setOnClickListener {
+                        if (target == "Series") {
+                            val name = remoteSeriesName(entry)
+                            val matching = remoteMediaEntries.filter { remoteSeriesName(it).equals(name, true) }
+                            showRemoteSeriesSeasons(name, matching)
+                        } else showRemoteMediaDetails(entry)
+                    }
                 }
                 val image = ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(hdp(116), hdp(164))
@@ -2267,7 +2278,7 @@ private fun showAddLinkDialog() {
                 card.addView(image)
                 if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(image, entry.posterUrl, 164)
                 card.addView(TextView(this).apply {
-                    text = entry.title; textSize = 11f; maxLines = 2
+                    text = if (target == "Series") remoteSeriesName(entry) else entry.title; textSize = 11f; maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF3F5FA.toInt())
                     setPadding(hdp(2), hdp(5), hdp(2), 0)
                 }, LinearLayout.LayoutParams(hdp(116), -2))
@@ -2569,9 +2580,21 @@ private fun showAddLinkDialog() {
     private fun remoteSeasonNumber(label: String): Int =
         Regex("""\d+""").find(label)?.value?.toIntOrNull() ?: Int.MAX_VALUE
 
+    // Catalog publishers sometimes append the season to seriesName even though
+    // seasonName/season are already stored separately. Normalize that suffix so
+    // every season remains inside one original Series folder.
+    private fun remoteSeriesName(entry: RemoteMediaEntry): String {
+        val raw = entry.seriesName.trim().ifBlank { entry.title.trim() }
+        val normalized = raw.replace(
+            Regex("""\s*[-–—:]?\s*season\s*\d+\s*$""", RegexOption.IGNORE_CASE),
+            ""
+        ).trim()
+        return normalized.ifBlank { raw }
+    }
+
     private fun showRemoteSeriesGrid(entries: List<RemoteMediaEntry>) {
         val seriesGroups = entries.groupBy { entry ->
-            entry.seriesName.trim().ifBlank { entry.title.trim() }
+            remoteSeriesName(entry)
         }.entries.sortedBy { it.key.lowercase() }
         val dialog = Dialog(this)
         val root = LinearLayout(this).apply {
@@ -3125,9 +3148,10 @@ private fun showAddLinkDialog() {
             content.removeAllViews()
             val query = queryText.trim()
             val filtered = entries.filter {
-                query.isBlank() || it.title.contains(query, true) || it.genre.contains(query, true) ||
-                    it.language.contains(query, true) || it.country.contains(query, true) ||
-                    it.tags.contains(query, true) || it.episodeTitle.contains(query, true)
+                query.isBlank() || it.title.contains(query, true) || it.seriesName.contains(query, true) ||
+                    it.genre.contains(query, true) || it.language.contains(query, true) ||
+                    it.country.contains(query, true) || it.tags.contains(query, true) ||
+                    it.episodeTitle.contains(query, true)
             }
             if (query.isNotBlank() || selectedKind.isNotBlank()) {
                 val selected = if (selectedKind.isBlank()) filtered else filtered.filter { entry ->
@@ -3146,8 +3170,10 @@ private fun showAddLinkDialog() {
             }
 
             val browseEntries = if (category == "Series") {
-                filtered.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }
-                    .toSortedMap(String.CASE_INSENSITIVE_ORDER).values.mapNotNull { it.firstOrNull() }
+                filtered.groupBy { remoteSeriesName(it) }
+                    .toSortedMap(String.CASE_INSENSITIVE_ORDER).values.mapNotNull { group ->
+                        group.firstOrNull { it.posterUrl.isNotBlank() } ?: group.firstOrNull()
+                    }
             } else filtered.distinctBy { it.id }
 
             val categoryGroups = linkedMapOf<Pair<String, String>, MutableList<RemoteMediaEntry>>()
@@ -3167,7 +3193,7 @@ private fun showAddLinkDialog() {
             if (featured.isNotEmpty()) addPosterRow(
                 if (category == "Movies") "Latest Movies" else "Latest Series",
                 featured
-            ) { render(search.text.toString(), "", "") }
+            ) { renderEntries(browseEntries, entries) }
 
             val curated = if (category == "Movies") listOf(
                 "Bollywood" to listOf("industry:bollywood", "language:hindi"),
@@ -3204,7 +3230,7 @@ private fun showAddLinkDialog() {
                     splitMetadata(values).any { it.contains(parts[1], true) }
                 } }
                 if (matches.isNotEmpty()) addPosterRow(heading, matches.take(30)) {
-                    render(search.text.toString(), "", "")
+                    renderEntries(matches, entries)
                 }
             }
 
@@ -3217,8 +3243,8 @@ private fun showAddLinkDialog() {
                     "Country" -> "$value"
                     else -> value
                 }
-                addPosterRow(heading, group.value.distinctBy { if (category == "Series") it.seriesName.ifBlank { it.title } else it.id }.take(30)) {
-                    render(search.text.toString(), kind, value)
+                addPosterRow(heading, group.value.distinctBy { if (category == "Series") remoteSeriesName(it) else it.id }.take(30)) {
+                    renderEntries(group.value, entries)
                 }
             }
             if (orderedGroups.isEmpty() && featured.isEmpty()) content.addView(TextView(this).apply {
@@ -3229,7 +3255,7 @@ private fun showAddLinkDialog() {
 
         renderEntries = fun(selected: List<RemoteMediaEntry>, allEntries: List<RemoteMediaEntry>) {
             if (category == "Series") {
-                val groups = selected.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                val groups = selected.groupBy { remoteSeriesName(it) }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
                 groups.forEach { (seriesName, episodes) ->
                     val card = LinearLayout(this).apply {
                         orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
@@ -3352,7 +3378,7 @@ private fun showAddLinkDialog() {
                     isClickable = true; isFocusable = true
                     setOnClickListener {
                         if (category == "Series") {
-                            val matching = entries.filter { it.seriesName.ifBlank { it.title }.equals(entry.seriesName.ifBlank { entry.title }, true) }
+                            val matching = entries.filter { remoteSeriesName(it).equals(remoteSeriesName(entry), true) }
                             renderEntries(matching, entries)
                         } else showRemoteMediaDetails(entry)
                     }
@@ -3364,7 +3390,7 @@ private fun showAddLinkDialog() {
                 loadRemoteSeriesPoster(poster, entry.posterUrl, 164)
                 card.addView(poster)
                 card.addView(TextView(this).apply {
-                    text = entry.title; textSize = 12f; maxLines = 2
+                    text = if (category == "Series") remoteSeriesName(entry) else entry.title; textSize = 12f; maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF3F5FA.toInt())
                     setPadding(dp(2), dp(5), dp(2), 0)
                 }, LinearLayout.LayoutParams(dp(116), -2))
