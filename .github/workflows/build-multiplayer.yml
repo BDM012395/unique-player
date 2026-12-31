@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.2.5 (versionCode 26): fixes IPTV Home return and keeps first playback inline; preserves app identity, signing configuration, and Start.io ads.
+# v1.2.5 (versionCode 26): automatically scrolls the embedded player into view after selecting a video from a long list.
 # Re-trigger signed release workflow after merging the approved MultiPlayer update.
 
 on:
@@ -126,4 +126,4 @@ jobs:
           prerelease: false
           overwrite_files: false
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.2.5 signed Android release. Fixes IPTV return-to-Home cleanup and keeps first video playback embedded until the user explicitly selects fullscreen. Preserves app identity, signing configuration, playback integrations and Start.io ads."
+          body: "MultiPlayer v1.2.5 signed Android release. Automatically scrolls the embedded player into view after a video is selected from a long provider or playlist. Preserves app identity, signing configuration, playback integrations and Start.io ads."
