@@ -129,12 +129,12 @@
                     app:controller_layout_id="@layout/nova_player_controls" />
             </FrameLayout>
 
-            <!-- Featured movie and series posters are the Home hero. -->
+            <!-- Single full-width, auto-advancing featured movie hero. -->
             <TextView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="12dp"
-                android:text="FEATURED  •  LATEST &amp; POPULAR"
+                android:text="FEATURED MOVIES"
                 android:textColor="#DDE5FF"
                 android:textSize="12sp"
                 android:textStyle="bold"
@@ -144,13 +144,12 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="8dp"
-                android:clipToPadding="false"
                 android:scrollbars="none">
                 <LinearLayout
                     android:id="@+id/featured_media_carousel"
-                    android:layout_width="wrap_content"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
+                    android:orientation="vertical" />
             </HorizontalScrollView>
 
             <TextView
