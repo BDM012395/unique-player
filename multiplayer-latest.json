@@ -1,7 +1,7 @@
 {
-  "version": "1.2.4",
-  "versionCode": 25,
+  "version": "1.2.5",
+  "versionCode": 26,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.4/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.2.4 fixes IPTV return-to-Home cleanup and keeps first video playback embedded until the user explicitly selects fullscreen. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.5/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.2.5 fixes automatically scrolls the embedded player into view after selecting a video from a long list. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
 }
