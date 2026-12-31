@@ -1672,16 +1672,13 @@ private fun showAddLinkDialog() {
             setTextColor(-1)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
-            text = "⌂  HOME"
-            textSize = 12f
+            text = "✕  CLOSE"
+            textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFC94A.toInt())
             setPadding(dp(12), dp(8), dp(8), dp(8))
-            contentDescription = "Return to Home"
-            setOnClickListener {
-                // Close IPTV and fully tear down any channel player before restoring Home.
-                returnToHomeAndClosePlayer()
-            }
+            contentDescription = "Close IPTV section and return to Home"
+            setOnClickListener { openBottomSection("Home") }
         })
         screen.addView(header)
         screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
@@ -2938,12 +2935,25 @@ private fun showAddLinkDialog() {
             setPadding(dp(17), dp(12), dp(17), dp(10))
             setBackgroundColor(0xFF111A2B.toInt())
         }
-        header.addView(TextView(this).apply {
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
             text = "MULTIPLAYER  /  ${category.uppercase()}"
             textSize = 18f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(-1)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(TextView(this).apply {
+            text = "✕  CLOSE"
+            textSize = 11f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFC94A.toInt())
+            setPadding(dp(10), dp(8), dp(2), dp(8))
+            setOnClickListener { openBottomSection("Home") }
         })
+        header.addView(titleRow)
         val search = EditText(this).apply {
             hint = when (category) {
                 "Movies" -> "Search movies…"
