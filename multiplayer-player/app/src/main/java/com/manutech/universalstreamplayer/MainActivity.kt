@@ -2318,6 +2318,30 @@ private fun showAddLinkDialog() {
         addHomeRow("Kids & Family Movies", movies.filter { genreOrTag(it, "kids", "children", "family") }, "Movies")
         addHomeRow("Mind-Bending Movies", movies.filter { genreOrTag(it, "mind-bending", "psychological", "surreal") }, "Movies")
 
+        // Build additional Home shelves directly from metadata present in the online catalog.
+        // This keeps newly added genres, languages, industries and countries visible without
+        // requiring another hard-coded shelf for each catalog value.
+        fun addDynamicMovieShelves(heading: String, rawValues: (RemoteMediaEntry) -> String, field: String) {
+            val available = movies.flatMap { entry -> values(rawValues(entry)).toList() }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .sorted()
+            available.forEach { value ->
+                val matching = movies.filter { entry -> values(rawValues(entry)).contains(value) }
+                if (matching.isNotEmpty()) {
+                    val label = value.split(" ").joinToString(" ") { word ->
+                        word.replaceFirstChar { ch -> ch.uppercase() }
+                    }
+                    addHomeRow("$heading • $label Movies", matching, null)
+                }
+            }
+        }
+        addDynamicMovieShelves("Genre", { it.genre }, "genre")
+        addDynamicMovieShelves("Tag", { it.tags }, "tag")
+        addDynamicMovieShelves("Language", { it.language }, "language")
+        addDynamicMovieShelves("Industry", { it.industry }, "industry")
+        addDynamicMovieShelves("Country", { it.country }, "country")
+
         addHomeRow("Hindi Series", series.filter { languageIs(it, "hindi") }, "Series")
         addHomeRow("Korean Series", series.filter { languageIs(it, "korean") || countryIs(it, "korea", "south korea") }, "Series")
         addHomeRow("International Series", series.filter { it.country.isNotBlank() && !countryIs(it, "india", "korea", "south korea") }, "Series")
