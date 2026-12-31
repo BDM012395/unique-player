@@ -65,6 +65,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootContent: LinearLayout
     private lateinit var rootFrame: FrameLayout
     private lateinit var rootScroll: ScrollView
+    private lateinit var bottomNavigation: LinearLayout
+    private var sectionScreenContainer: LinearLayout? = null
+    private var sectionPlayerOriginalParent: ViewGroup? = null
+    private var sectionPlayerOriginalIndex: Int = -1
+    private var sectionPlayerOriginalParams: ViewGroup.LayoutParams? = null
+    private var activeBottomSection: String = "Home"
     private lateinit var playerContainer: FrameLayout
     private var isFullscreen = false
     private var pipRequestInProgress = false
@@ -139,6 +145,7 @@ class MainActivity : AppCompatActivity() {
         // One startup interstitial attempt after the first screen is ready; never block app launch.
         window.decorView.postDelayed({ showStartIoInterstitial() }, 1800L)
         rootFrame = findViewById(R.id.root_frame)
+        installBottomNavigation()
         rootContent = findViewById(R.id.root_content)
         showBrandSplash()
         rootScroll = findViewById(R.id.root_scroll)
@@ -148,7 +155,7 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootScroll) { view, insets ->
             if (isFullscreen) view.setPadding(0, 0, 0, 0) else {
                 val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
-                val safeBottom = navBottom + (32 * resources.displayMetrics.density).toInt()
+                val safeBottom = navBottom + dp(88)
                 view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, safeBottom)
             }
             insets
@@ -244,23 +251,10 @@ class MainActivity : AppCompatActivity() {
             // Stop any periodic phone-library health checker left by an older APK.
             cancelUniqueWork("universal_player_link_health_check")
         }
-        findViewById<Button>(R.id.live_sports_button).setOnClickListener {
-            status.text = "Live TV & Sports कैटलॉग लोड हो रहा है…"
-            refreshRemoteMediaCatalog {
-                status.text = "Live TV & Sports तैयार है।"
-                showRemoteMediaGrid("Live TV & Sports")
-                showStartIoInterstitial()
-            }
-        }
-        findViewById<Button>(R.id.movies_button).setOnClickListener {
-            refreshRemoteMediaCatalog { showRemoteMediaGrid("Movies") }
-            showStartIoInterstitial()
-        }
-        findViewById<Button>(R.id.series_button).setOnClickListener {
-            refreshRemoteMediaCatalog { showRemoteMediaGrid("Series") }
-            showStartIoInterstitial()
-        }
-        findViewById<Button>(R.id.iptv_button).setOnClickListener { showIptvCategories(); showStartIoInterstitial() }
+        findViewById<Button>(R.id.live_sports_button).visibility = View.GONE
+        findViewById<Button>(R.id.movies_button).visibility = View.GONE
+        findViewById<Button>(R.id.series_button).visibility = View.GONE
+        findViewById<Button>(R.id.iptv_button).visibility = View.GONE
         findViewById<ImageButton>(R.id.home_menu_button).setOnClickListener { showAppDrawer() }
         findViewById<ImageButton>(R.id.home_search_button).setOnClickListener { showContentSearchDialog() }
         handleIncomingVideoIntent(intent)
@@ -1678,16 +1672,13 @@ private fun showAddLinkDialog() {
             setTextColor(-1)
         }, LinearLayout.LayoutParams(0, -2, 1f))
         header.addView(TextView(this).apply {
-            text = "⌂  HOME"
-            textSize = 12f
+            text = "✕  CLOSE"
+            textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
             setTextColor(0xFFFFC94A.toInt())
             setPadding(dp(12), dp(8), dp(8), dp(8))
-            contentDescription = "Return to Home"
-            setOnClickListener {
-                // Close IPTV and fully tear down any channel player before restoring Home.
-                returnToHomeAndClosePlayer()
-            }
+            contentDescription = "Close IPTV section and return to Home"
+            setOnClickListener { openBottomSection("Home") }
         })
         screen.addView(header)
         screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
@@ -1970,6 +1961,9 @@ private fun showAddLinkDialog() {
 
         iptvScreenContainer = screen
         originalParent.addView(screen, android.view.ViewGroup.LayoutParams(-1, -1))
+        activeBottomSection = "IPTV"
+        updateBottomNavigationSelection()
+        bottomNavigation.bringToFront()
     }
 
     private fun closeIptvScreen() {
@@ -2791,171 +2785,333 @@ private fun showAddLinkDialog() {
 
     private fun showRemoteMediaGrid(category: String) {
         val catalogEntries = remoteMediaEntries.filter { it.category == category }
-        // Merge the legacy online Live Sports playlist into the single Live TV & Sports destination.
-        // Catalog-backed sports are already present above, so exclude their mirror library rows.
         val legacySportsEntries = if (category == "Live TV & Sports") {
             libraryEntries.filter { it.category == "Live Sports" && it.logo != "__remote_media_sports__" }
                 .mapIndexed { index, item ->
-                    RemoteMediaEntry(
-                        id = "legacy-sports-$index",
-                        title = item.title,
-                        category = "Live TV & Sports",
-                        streamUrl = item.uri,
-                        language = item.language,
-                        playbackValue = item.uri,
-                        isPlaylist = item.isPlaylist
-                    )
+                    RemoteMediaEntry("legacy-sports-$index", item.title, category, item.uri,
+                        language = item.language, playbackValue = item.uri, isPlaylist = item.isPlaylist)
                 }
         } else emptyList()
         val entries = (catalogEntries + legacySportsEntries).distinctBy {
-            (it.title.trim().lowercase() + "|" + it.playbackValue.trim())
+            it.title.trim().lowercase() + "|" + it.playbackValue.trim()
         }
-        if (category == "Series") {
-            showRemoteSeriesGrid(entries)
+        renderIndependentCatalogScreen(category, entries)
+    }
+
+    private fun installBottomNavigation() {
+        bottomNavigation = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER
+            setPadding(dp(4), dp(5), dp(4), dp(5))
+            setBackgroundColor(0xFF111A2B.toInt())
+            elevation = dp(12).toFloat()
+        }
+        val destinations = listOf(
+            Triple("Home", "⌂", "Home"),
+            Triple("Movies", "🎬", "Movies"),
+            Triple("Series", "▤", "Series"),
+            Triple("Live TV", "◉", "Live TV"),
+            Triple("IPTV", "▣", "IPTV")
+        )
+        destinations.forEach { (label, glyph, section) ->
+            val item = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.CENTER
+                isClickable = true
+                isFocusable = true
+                setPadding(dp(2), dp(3), dp(2), dp(3))
+                tag = section
+                addView(TextView(this@MainActivity).apply {
+                    text = glyph
+                    textSize = if (section == "Home") 20f else 18f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(0xFFDCE7F7.toInt())
+                }, LinearLayout.LayoutParams(-1, dp(25)))
+                addView(TextView(this@MainActivity).apply {
+                    text = label
+                    textSize = 9f
+                    gravity = android.view.Gravity.CENTER
+                    setTextColor(0xFFDCE7F7.toInt())
+                    maxLines = 1
+                }, LinearLayout.LayoutParams(-1, -2))
+                setOnClickListener { openBottomSection(section) }
+            }
+            bottomNavigation.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
+        }
+        rootFrame.addView(bottomNavigation, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT, dp(58), android.view.Gravity.BOTTOM
+        ))
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(bottomNavigation) { view, insets ->
+            val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(dp(4), dp(5), dp(4), navBottom + dp(5))
+            view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).apply {
+                height = dp(58) + navBottom
+            }
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(bottomNavigation)
+        updateBottomNavigationSelection()
+    }
+
+    private fun updateBottomNavigationSelection() {
+        if (!::bottomNavigation.isInitialized) return
+        for (i in 0 until bottomNavigation.childCount) {
+            val item = bottomNavigation.getChildAt(i) as? LinearLayout ?: continue
+            val selected = item.tag == activeBottomSection
+            val color = if (selected) 0xFFFFC94A.toInt() else 0xFFDCE7F7.toInt()
+            for (j in 0 until item.childCount) (item.getChildAt(j) as? TextView)?.setTextColor(color)
+            item.background = if (selected) android.graphics.drawable.GradientDrawable().apply {
+                setColor(0x332E4B73); cornerRadius = dp(12).toFloat()
+            } else null
+        }
+    }
+
+    private fun attachPlayerToCatalogScreen(screen: LinearLayout) {
+        if (sectionPlayerOriginalParent != null) return
+        val parent = playerContainer.parent as? ViewGroup ?: return
+        sectionPlayerOriginalParent = parent
+        sectionPlayerOriginalIndex = parent.indexOfChild(playerContainer)
+        sectionPlayerOriginalParams = playerContainer.layoutParams
+        parent.removeView(playerContainer)
+        screen.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, dp(220)))
+        playerContainer.visibility = View.VISIBLE
+    }
+
+    private fun restorePlayerFromCatalogScreen() {
+        val parent = sectionPlayerOriginalParent ?: return
+        (playerContainer.parent as? ViewGroup)?.removeView(playerContainer)
+        val index = sectionPlayerOriginalIndex.coerceIn(0, parent.childCount)
+        val params = sectionPlayerOriginalParams ?: ViewGroup.LayoutParams(-1, dp(220))
+        parent.addView(playerContainer, index, params)
+        sectionPlayerOriginalParent = null
+        sectionPlayerOriginalIndex = -1
+        sectionPlayerOriginalParams = null
+    }
+
+    private fun closeIndependentCatalogScreen() {
+        restorePlayerFromCatalogScreen()
+        sectionScreenContainer?.let { screen -> (screen.parent as? ViewGroup)?.removeView(screen) }
+        sectionScreenContainer = null
+        isExternalPlayerOnly = false
+        for (index in 0 until rootContent.childCount) rootContent.getChildAt(index).visibility = View.VISIBLE
+        playerContainer.visibility = if ((player?.mediaItemCount ?: 0) > 0) View.VISIBLE else View.GONE
+        rootScroll.visibility = View.VISIBLE
+    }
+
+    private fun openBottomSection(section: String) {
+        activeBottomSection = section
+        updateBottomNavigationSelection()
+        if (isIptvScreen) closeIptvScreen()
+        closeIndependentCatalogScreen()
+        if (section == "Home") {
+            rootScroll.visibility = View.VISIBLE
             return
         }
-        val dialog = Dialog(this)
-        val root = LinearLayout(this).apply {
+        if (section == "IPTV") {
+            showIptvCategories()
+            bottomNavigation.bringToFront()
+            return
+        }
+        val category = when (section) {
+            "Movies" -> "Movies"
+            "Series" -> "Series"
+            else -> "Live TV & Sports"
+        }
+        refreshRemoteMediaCatalog {
+            showRemoteMediaGrid(category)
+            bottomNavigation.bringToFront()
+        }
+    }
+
+    private fun renderIndependentCatalogScreen(category: String, entries: List<RemoteMediaEntry>) {
+        closeIndependentCatalogScreen()
+        rootScroll.visibility = View.GONE
+        val screen = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(14), dp(14), dp(14))
-            background = android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                intArrayOf(0xFF1A2541.toInt(), 0xFF0B1222.toInt())
-            ).apply { cornerRadius = dp(22).toFloat(); setStroke(dp(1), 0x665C68A0) }
+            setBackgroundColor(0xFF070B16.toInt())
         }
-        root.addView(TextView(this).apply {
-            text = "MULTIPLAYER  /  LIBRARY"
-            textSize = 10f; setTextColor(0xFFB69BFF.toInt())
-            letterSpacing = 0.12f
-            setPadding(dp(4), dp(3), dp(4), dp(5))
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(17), dp(12), dp(17), dp(10))
+            setBackgroundColor(0xFF111A2B.toInt())
+        }
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        titleRow.addView(TextView(this).apply {
+            text = "MULTIPLAYER  /  ${category.uppercase()}"
+            textSize = 18f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(-1)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(TextView(this).apply {
+            text = "✕  CLOSE"
+            textSize = 11f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(0xFFFFC94A.toInt())
+            setPadding(dp(10), dp(8), dp(2), dp(8))
+            setOnClickListener { openBottomSection("Home") }
         })
-        root.addView(TextView(this).apply {
-            text = category.uppercase()
-            textSize = 21f; setTextColor(0xFFFFFFFF.toInt())
-            setTypeface(null, android.graphics.Typeface.BOLD)
-            setPadding(dp(4), 0, dp(4), dp(13))
-        })
-        if (entries.isEmpty()) {
-            root.addView(TextView(this).apply {
-                text = "अभी इस कैटेगरी में कोई कंटेंट उपलब्ध नहीं है। नया कंटेंट कैटलॉग में जोड़ने के बाद यहाँ अपने आप दिखाई देगा।"
-                textSize = 14f; setTextColor(0xFFB8C4D3.toInt()); setPadding(dp(8), dp(12), dp(8), dp(18))
-            })
-        } else {
-            val scroll = ScrollView(this)
-            val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
-            val cardWidth = ((resources.displayMetrics.widthPixels * 0.92f).toInt() - dp(44)) / 2
-            entries.forEach { entry ->
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(7), dp(7), dp(7), dp(11))
-                    background = android.graphics.drawable.GradientDrawable(
-                        android.graphics.drawable.GradientDrawable.Orientation.TL_BR,
-                        intArrayOf(0xFF1D2943.toInt(), 0xFF111A2D.toInt())
-                    ).apply {
-                        cornerRadius = dp(18).toFloat()
-                        setStroke(dp(1), 0xFF303D60.toInt())
-                    }
-                    isClickable = true; isFocusable = true
-                    setOnClickListener {
-                        dialog.dismiss()
-                        showRemoteMediaDetails(entry)
-                    }
-                }
-                val poster = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(-1, dp(205))
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(0xFF202B45.toInt())
-                        cornerRadius = dp(13).toFloat()
-                        setStroke(dp(1), 0x665C75A8)
-                    }
-                    contentDescription = entry.title + " poster"
-                }
-                card.addView(poster)
-                if (entry.posterUrl.startsWith("https://") || entry.posterUrl.startsWith("http://")) {
-                    Thread {
-                        try {
-                            val connection = java.net.URL(entry.posterUrl).openConnection()
-                            connection.connectTimeout = 8000; connection.readTimeout = 10000
-                            if (connection.contentLength > 5 * 1024 * 1024) return@Thread
-                            val imageBytes = connection.getInputStream().use { input ->
-                                val output = java.io.ByteArrayOutputStream()
-                                val buffer = ByteArray(8192)
-                                var total = 0
-                                while (true) {
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    total += count
-                                    if (total > 5 * 1024 * 1024) throw java.io.IOException("Poster exceeds 5 MB limit")
-                                    output.write(buffer, 0, count)
-                                }
-                                output.toByteArray()
-                            }
-                            val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                            android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, bounds)
-                            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-                                throw java.io.IOException("Invalid poster image")
-                            }
-                            var sampleSize = 1
-                            val targetWidth = dp(180).coerceAtLeast(1)
-                            val targetHeight = dp(205).coerceAtLeast(1)
-                            while (bounds.outWidth / sampleSize > targetWidth * 2 ||
-                                bounds.outHeight / sampleSize > targetHeight * 2) {
-                                sampleSize *= 2
-                            }
-                            val options = android.graphics.BitmapFactory.Options().apply {
-                                inSampleSize = sampleSize
-                                inPreferredConfig = android.graphics.Bitmap.Config.RGB_565
-                            }
-                            val bitmap = android.graphics.BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size, options)
-                            if (bitmap != null) runOnUiThread {
-                                if (!isFinishing && !isDestroyed) poster.setImageBitmap(bitmap) else bitmap.recycle()
-                            }
-                        } catch (_: Exception) { }
-                    }.start()
-                } else {
-                    poster.setImageResource(R.drawable.nova_logo)
-                    poster.scaleType = ImageView.ScaleType.CENTER_INSIDE
-                }
-                card.addView(TextView(this).apply {
-                    text = entry.title; textSize = 13f; setTextColor(0xFFFFFFFF.toInt())
-                    setTypeface(null, android.graphics.Typeface.BOLD)
-                    maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END
-                    setPadding(dp(3), dp(9), dp(3), 0)
-                    setLineSpacing(dp(1).toFloat(), 1f)
-                })
-                val episodeLabel = if (entry.season.isNotBlank() || entry.episode.isNotBlank()) {
-                    listOf(
-                        if (entry.season.isNotBlank()) "S" + entry.season else "",
-                        if (entry.episode.isNotBlank()) "E" + entry.episode else ""
-                    ).filter { it.isNotBlank() }.joinToString(" ")
-                } else ""
-                val details = listOf(
-                    entry.year,
-                    episodeLabel,
-                    entry.episodeTitle,
-                    if (entry.rating.isNotBlank()) "★ " + entry.rating else ""
-                ).filter { it.isNotBlank() }.joinToString("  •  ")
-                if (details.isNotBlank()) card.addView(TextView(this).apply {
-                    text = details; textSize = 10f; setTextColor(0xFF9EADBF.toInt())
-                    setPadding(dp(3), dp(3), dp(3), 0)
-                })
-                val params = android.widget.GridLayout.LayoutParams().apply {
-                    width = cardWidth; height = -2
-                    setMargins(dp(3), dp(3), dp(3), dp(8))
-                }
-                grid.addView(card, params)
+        header.addView(titleRow)
+        val search = EditText(this).apply {
+            hint = when (category) {
+                "Movies" -> "Search movies…"
+                "Series" -> "Search series…"
+                else -> "Search live channels…"
             }
-            scroll.addView(grid)
-            val availableGridHeight = minOf(dp(520), (resources.displayMetrics.heightPixels * 0.62f).toInt())
-            root.addView(scroll, LinearLayout.LayoutParams(-1, availableGridHeight))
+            isSingleLine = true
+            textSize = 14f
+            setTextColor(0xFFF4F6F9.toInt())
+            setHintTextColor(0xFF9AA7B7.toInt())
+            setPadding(dp(12), dp(9), dp(12), dp(9))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF1B2635.toInt()); cornerRadius = dp(12).toFloat()
+                setStroke(dp(1), 0x445C79A8)
+            }
         }
-        root.addView(Button(this).apply { text = "CLOSE"; setOnClickListener { dialog.dismiss() } },
-            LinearLayout.LayoutParams(-1, -2))
-        dialog.setContentView(root)
-        dialog.show()
-        dialog.window?.setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), -2)
+        header.addView(search, LinearLayout.LayoutParams(-1, dp(44)).apply { topMargin = dp(10) })
+        screen.addView(header)
+        val scroll = ScrollView(this).apply { isFillViewport = true }
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(12), dp(12), dp(12), dp(80))
+        }
+        scroll.addView(content)
+        screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        fun playEntry(entry: RemoteMediaEntry) {
+            stopPreviousPlaybackForIncomingLink()
+            attachPlayerToCatalogScreen(screen)
+            setPlayerOnlyVisible(true)
+            if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
+            else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
+            else playSavedStream(entry.playbackValue, entry.title, isMovieContent = category == "Movies")
+        }
+        fun render(queryText: String = "") {
+            content.removeAllViews()
+            val query = queryText.trim()
+            val filtered = entries.filter {
+                query.isBlank() || it.title.contains(query, true) || it.genre.contains(query, true) ||
+                    it.language.contains(query, true) || it.episodeTitle.contains(query, true)
+            }
+            if (category == "Series") {
+                val groups = filtered.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+                groups.forEach { (seriesName, episodes) ->
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding(dp(9), dp(9), dp(9), dp(9))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF18243A.toInt()); cornerRadius = dp(14).toFloat()
+                            setStroke(dp(1), 0x443C5278)
+                        }
+                    }
+                    val poster = ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(76), dp(100))
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setBackgroundColor(0xFF263653.toInt())
+                    }
+                    loadRemoteSeriesPoster(poster, episodes.firstOrNull { it.posterUrl.isNotBlank() }?.posterUrl.orEmpty(), 100)
+                    card.addView(poster)
+                    card.addView(LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(12), 0, 0, 0)
+                        addView(TextView(this@MainActivity).apply {
+                            text = seriesName; textSize = 15f; typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            setTextColor(-1)
+                        })
+                        addView(TextView(this@MainActivity).apply {
+                            text = "${episodes.map { remoteSeasonLabel(it) }.distinct().size} Seasons  •  ${episodes.size} Episodes"
+                            textSize = 11f; setTextColor(0xFF9EADBF.toInt()); setPadding(0, dp(5), 0, 0)
+                        })
+                        addView(TextView(this@MainActivity).apply {
+                            text = "VIEW EPISODES  ›"; textSize = 10f; setTextColor(0xFFFFC94A.toInt())
+                            setPadding(0, dp(9), 0, 0)
+                        })
+                    }, LinearLayout.LayoutParams(0, -2, 1f))
+                    card.setOnClickListener {
+                        content.removeAllViews()
+                        content.addView(TextView(this).apply {
+                            text = "‹  ALL SERIES"; textSize = 12f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                            setTextColor(0xFFFFC94A.toInt()); setPadding(dp(4), dp(5), dp(4), dp(14))
+                            setOnClickListener { render(search.text.toString()) }
+                        })
+                        episodes.groupBy { remoteSeasonLabel(it) }.toSortedMap().forEach { (season, seasonEpisodes) ->
+                            content.addView(TextView(this).apply {
+                                text = season; textSize = 15f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+                                setTextColor(0xFFB69BFF.toInt()); setPadding(dp(4), dp(10), dp(4), dp(7))
+                            })
+                            seasonEpisodes.sortedBy { it.episode.toIntOrNull() ?: Int.MAX_VALUE }.forEach { episode ->
+                                content.addView(TextView(this).apply {
+                                    text = "▶  ${episode.episodeTitle.ifBlank { episode.title }}"
+                                    textSize = 13f; setTextColor(-1)
+                                    setPadding(dp(12), dp(12), dp(8), dp(12))
+                                    background = android.graphics.drawable.GradientDrawable().apply {
+                                        setColor(0xFF172238.toInt()); cornerRadius = dp(10).toFloat()
+                                    }
+                                    setOnClickListener { playEntry(episode) }
+                                }, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
+                            }
+                        }
+                    }
+                    content.addView(card, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(9) })
+                }
+            } else if (category == "Live TV & Sports") {
+                filtered.forEach { entry ->
+                    val row = TextView(this).apply {
+                        text = "▶  ${entry.title}"; textSize = 14f; setTextColor(-1)
+                        setPadding(dp(14), dp(14), dp(12), dp(14))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF18243A.toInt()); cornerRadius = dp(12).toFloat()
+                        }
+                        setOnClickListener { playEntry(entry) }
+                    }
+                    content.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(7) })
+                }
+            } else {
+                val grid = android.widget.GridLayout(this).apply { columnCount = 2; useDefaultMargins = false }
+                val cardWidth = (resources.displayMetrics.widthPixels - dp(38)) / 2
+                filtered.forEach { entry ->
+                    val card = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(5), dp(5), dp(5), dp(8))
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF18243A.toInt()); cornerRadius = dp(13).toFloat()
+                            setStroke(dp(1), 0x443C5278)
+                        }
+                        setOnClickListener { playEntry(entry) }
+                    }
+                    val poster = ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(-1, dp(190))
+                        scaleType = ImageView.ScaleType.CENTER_CROP
+                        setBackgroundColor(0xFF263653.toInt())
+                    }
+                    loadRemoteSeriesPoster(poster, entry.posterUrl, 190)
+                    card.addView(poster)
+                    card.addView(TextView(this).apply {
+                        text = entry.title; textSize = 12f; maxLines = 2
+                        setTextColor(-1); setPadding(dp(4), dp(7), dp(4), 0)
+                    })
+                    grid.addView(card, android.widget.GridLayout.LayoutParams().apply {
+                        width = cardWidth; height = -2; setMargins(dp(3), dp(3), dp(3), dp(8))
+                    })
+                }
+                content.addView(grid)
+            }
+            if (filtered.isEmpty()) content.addView(TextView(this).apply {
+                text = "इस सेक्शन में अभी कोई कंटेंट उपलब्ध नहीं है।"
+                textSize = 14f; setTextColor(0xFFB8C4D3.toInt()); setPadding(dp(12), dp(22), dp(12), dp(22))
+            })
+        }
+        search.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        render()
+        sectionScreenContainer = screen
+        rootFrame.addView(screen, FrameLayout.LayoutParams(-1, -1))
+        bottomNavigation.bringToFront()
     }
 
 
@@ -4668,6 +4824,9 @@ private fun showAddLinkDialog() {
         // visible while reattaching rootScroll, so player visibility must be finalized
         // after that restoration or the released PlayerView reappears as a black tile.
         if (isIptvScreen) closeIptvScreen()
+        closeIndependentCatalogScreen()
+        activeBottomSection = "Home"
+        updateBottomNavigationSelection()
         playerContainer.visibility = View.GONE
         findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
         backgroundAudioOnly = false
@@ -4693,7 +4852,12 @@ private fun showAddLinkDialog() {
             playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 ->
                 returnToHomeAndClosePlayer()
             isExternalPlayerOnly -> returnToHomeAndClosePlayer()
-            isIptvScreen -> closeIptvScreen()
+            isIptvScreen -> {
+                closeIptvScreen()
+                activeBottomSection = "Home"
+                updateBottomNavigationSelection()
+            }
+            sectionScreenContainer != null -> openBottomSection("Home")
             else -> super.onBackPressed()
         }
     }
