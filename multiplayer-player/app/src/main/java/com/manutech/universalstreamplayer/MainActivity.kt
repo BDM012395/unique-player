@@ -2844,6 +2844,15 @@ private fun showAddLinkDialog() {
         rootFrame.addView(bottomNavigation, FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT, dp(58), android.view.Gravity.BOTTOM
         ))
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(bottomNavigation) { view, insets ->
+            val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
+            view.setPadding(dp(4), dp(5), dp(4), navBottom + dp(5))
+            view.layoutParams = (view.layoutParams as FrameLayout.LayoutParams).apply {
+                height = dp(58) + navBottom
+            }
+            insets
+        }
+        androidx.core.view.ViewCompat.requestApplyInsets(bottomNavigation)
         updateBottomNavigationSelection()
     }
 
