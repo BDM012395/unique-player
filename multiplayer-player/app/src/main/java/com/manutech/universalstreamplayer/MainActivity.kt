@@ -2955,26 +2955,108 @@ private fun showAddLinkDialog() {
         }
     }
 
+    private var floatingPlayerHandle: LinearLayout? = null
+    private var floatingPlayerExpanded = false
+
+    // The player is a single app-wide overlay attached to rootFrame, not to an individual tab.
     private fun attachPlayerToCatalogScreen(screen: LinearLayout) {
-        if (sectionPlayerOriginalParent != null) return
-        val parent = playerContainer.parent as? ViewGroup ?: return
-        sectionPlayerOriginalParent = parent
-        sectionPlayerOriginalIndex = parent.indexOfChild(playerContainer)
-        sectionPlayerOriginalParams = playerContainer.layoutParams
-        parent.removeView(playerContainer)
-        screen.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, dp(220)))
-        playerContainer.visibility = View.VISIBLE
+        ensureFloatingPlayerAttached()
     }
 
     private fun restorePlayerFromCatalogScreen() {
-        val parent = sectionPlayerOriginalParent ?: return
-        (playerContainer.parent as? ViewGroup)?.removeView(playerContainer)
-        val index = sectionPlayerOriginalIndex.coerceIn(0, parent.childCount)
-        val params = sectionPlayerOriginalParams ?: ViewGroup.LayoutParams(-1, dp(220))
-        parent.addView(playerContainer, index, params)
-        sectionPlayerOriginalParent = null
-        sectionPlayerOriginalIndex = -1
-        sectionPlayerOriginalParams = null
+        ensureFloatingPlayerAttached()
+    }
+
+    private fun ensureFloatingPlayerAttached() {
+        if (!::rootFrame.isInitialized || !::playerContainer.isInitialized) return
+        (playerContainer.parent as? ViewGroup)?.let { parent ->
+            if (parent !== rootFrame) parent.removeView(playerContainer)
+        }
+        if (playerContainer.parent !== rootFrame) {
+            val params = FrameLayout.LayoutParams(dp(244), dp(158),
+                android.view.Gravity.TOP or android.view.Gravity.END).apply {
+                topMargin = dp(76)
+                marginEnd = dp(10)
+            }
+            rootFrame.addView(playerContainer, params)
+        } else {
+            playerContainer.layoutParams = (playerContainer.layoutParams as? FrameLayout.LayoutParams)
+                ?: FrameLayout.LayoutParams(dp(244), dp(158), android.view.Gravity.TOP or android.view.Gravity.END)
+        }
+        playerContainer.visibility = View.VISIBLE
+        playerContainer.elevation = dp(24).toFloat()
+        playerContainer.setBackgroundColor(android.graphics.Color.BLACK)
+        if (floatingPlayerHandle == null) {
+            val handle = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(dp(8), 0, dp(4), 0)
+                setBackgroundColor(0xE6172235.toInt())
+                elevation = dp(26).toFloat()
+            }
+            val dragLabel = TextView(this).apply {
+                text = "⋮⋮  NOW PLAYING  •  DRAG"
+                textSize = 9f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(android.graphics.Color.WHITE)
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            handle.addView(dragLabel, LinearLayout.LayoutParams(0, -1, 1f))
+            val close = TextView(this).apply {
+                text = "✕"
+                textSize = 16f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = android.view.Gravity.CENTER
+                setTextColor(0xFFFFC94A.toInt())
+                setPadding(dp(10), 0, dp(8), 0)
+                contentDescription = "Close floating player"
+                setOnClickListener {
+                    synchronized(this@MainActivity) { playbackRequestGeneration++ }
+                    player?.let { exo ->
+                        exo.playWhenReady = false
+                        exo.stop()
+                        exo.clearMediaItems()
+                    }
+                    playerContainer.visibility = View.GONE
+                    findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+                }
+            }
+            handle.addView(close, LinearLayout.LayoutParams(-2, -1))
+            playerContainer.addView(handle, FrameLayout.LayoutParams(-1, dp(30), android.view.Gravity.TOP))
+            floatingPlayerHandle = handle
+            var downRawX = 0f
+            var downRawY = 0f
+            var startX = 0f
+            var startY = 0f
+            handle.setOnTouchListener { view, event ->
+                val lp = playerContainer.layoutParams as? FrameLayout.LayoutParams
+                    ?: return@setOnTouchListener false
+                when (event.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        downRawX = event.rawX; downRawY = event.rawY
+                        startX = lp.leftMargin.toFloat(); startY = lp.topMargin.toFloat()
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val parentWidth = rootFrame.width
+                        val parentHeight = rootFrame.height
+                        val nextX = (startX + event.rawX - downRawX).toInt()
+                        val nextY = (startY + event.rawY - downRawY).toInt()
+                        lp.gravity = android.view.Gravity.TOP or android.view.Gravity.START
+                        lp.leftMargin = nextX.coerceIn(0, (parentWidth - playerContainer.width).coerceAtLeast(0))
+                        lp.topMargin = nextY.coerceIn(0, (parentHeight - playerContainer.height).coerceAtLeast(0))
+                        playerContainer.layoutParams = lp
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> true
+                    else -> false
+                }
+            }
+        }
+        playerContainer.bringToFront()
+        floatingPlayerHandle?.bringToFront()
+        if (::bottomNavigation.isInitialized) bottomNavigation.bringToFront()
+        floatingPlayerHandle?.bringToFront()
     }
 
     private fun closeIndependentCatalogScreen() {
