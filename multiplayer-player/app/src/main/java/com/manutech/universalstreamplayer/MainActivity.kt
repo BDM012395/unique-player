@@ -1643,7 +1643,6 @@ private fun showAddLinkDialog() {
 
         isIptvScreen = true
         iptvOriginalScrollParent = originalParent
-        (playerContainer.parent as? android.view.ViewGroup)?.removeView(playerContainer)
         originalParent.removeView(rootScroll)
 
         val screen = LinearLayout(this).apply {
@@ -1683,7 +1682,6 @@ private fun showAddLinkDialog() {
             setOnClickListener { openBottomSection("Home") }
         })
         screen.addView(header)
-        screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
 
         val categoryStrip = HorizontalScrollView(this).apply {
             isHorizontalScrollBarEnabled = false
@@ -1975,9 +1973,7 @@ private fun showAddLinkDialog() {
         iptvScreenContainer = null
         val originalParent = iptvOriginalScrollParent
         if (originalParent != null) {
-            (playerContainer.parent as? android.view.ViewGroup)?.removeView(playerContainer)
             originalParent.addView(rootScroll, android.view.ViewGroup.LayoutParams(-1, -1))
-            rootContent.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, (230 * resources.displayMetrics.density).toInt()))
             for (index in 0 until rootContent.childCount) rootContent.getChildAt(index).visibility = View.VISIBLE
         }
     }
@@ -3070,25 +3066,8 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
-        // Switching sections closes the current playback session, as expected.
-        val previousSection = activeBottomSection
-        if (previousSection != section && !isInPictureInPictureMode &&
-            (player?.mediaItemCount ?: 0) > 0) {
-            synchronized(this) { playbackRequestGeneration++ }
-            player?.let { exo ->
-                exo.playWhenReady = false
-                exo.stop()
-                exo.clearMediaItems()
-                exo.release()
-            }
-            player = null
-            pv.player = null
-            playerContainer.visibility = View.GONE
-            findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
-            backgroundAudioOnly = false
-            playerControlsLocked = false
-            isExternalPlayerOnly = false
-        }
+        // Keep the single shared player alive while browsing between sections.
+        // Only selecting another stream or pressing the floating Close control stops playback.
         // Every navigation action supersedes callbacks started by the previous section.
         val navigationRequest = ++sectionNavigationGeneration
         activeBottomSection = section
@@ -4595,6 +4574,8 @@ private fun showAddLinkDialog() {
         currentPlaybackUri = uri
         currentPlaybackHeaders = requestHeaders.toMap()
         if (uri.scheme !in listOf("http","https","content","file")) { status.text = "Unsupported URL."; return }
+        ensureFloatingPlayerAttached()
+        playerContainer.visibility = View.VISIBLE
         val path = uri.path.orEmpty().lowercase()
         val isDashManifest = path.substringBefore('?').endsWith(".mpd") ||
             mimeOverride?.contains("dash+xml", true) == true
