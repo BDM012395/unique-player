@@ -2988,6 +2988,26 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
+        // Playback belongs to the section that launched it. Switching tabs stops and
+        // releases that session so it cannot remain visible on Home or another tab.
+        val previousSection = activeBottomSection
+        if (previousSection != section && !isInPictureInPictureMode &&
+            (player?.mediaItemCount ?: 0) > 0) {
+            synchronized(this) { playbackRequestGeneration++ }
+            player?.let { exo ->
+                exo.playWhenReady = false
+                exo.stop()
+                exo.clearMediaItems()
+                exo.release()
+            }
+            player = null
+            pv.player = null
+            playerContainer.visibility = View.GONE
+            findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+            backgroundAudioOnly = false
+            playerControlsLocked = false
+            isExternalPlayerOnly = false
+        }
         // Every navigation action supersedes callbacks started by the previous section.
         val navigationRequest = ++sectionNavigationGeneration
         activeBottomSection = section
