@@ -3,5 +3,5 @@
   "versionCode": 28,
   "packageName": "com.manutech.allinoneplayer",
   "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.7/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.2.6 automatically scrolls the embedded player into view after a video is selected from a long list. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
+  "releaseNotes": "MultiPlayer v1.2.7 adds metadata-driven category browsing to Movies and Series, grouped by genre, language, country and collection. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
 }
