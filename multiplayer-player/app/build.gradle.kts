@@ -15,8 +15,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 36
-        versionName = "1.3.5"
+        versionCode = 37
+        versionName = "1.3.6"
     }
 
     compileOptions {
