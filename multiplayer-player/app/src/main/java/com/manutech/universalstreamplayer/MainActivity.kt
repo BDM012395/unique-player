@@ -3032,13 +3032,13 @@ private fun showAddLinkDialog() {
                     card.setOnClickListener {
                         content.removeAllViews()
                         content.addView(TextView(this).apply {
-                            text = "‹  ALL SERIES"; textSize = 12f; typeface = android.graphics.Typeface.BOLD
+                            text = "‹  ALL SERIES"; textSize = 12f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                             setTextColor(0xFFFFC94A.toInt()); setPadding(dp(4), dp(5), dp(4), dp(14))
                             setOnClickListener { render(search.text.toString()) }
                         })
                         episodes.groupBy { remoteSeasonLabel(it) }.toSortedMap().forEach { (season, seasonEpisodes) ->
                             content.addView(TextView(this).apply {
-                                text = season; textSize = 15f; typeface = android.graphics.Typeface.BOLD
+                                text = season; textSize = 15f; setTypeface(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
                                 setTextColor(0xFFB69BFF.toInt()); setPadding(dp(4), dp(10), dp(4), dp(7))
                             })
                             seasonEpisodes.sortedBy { it.episode.toIntOrNull() ?: Int.MAX_VALUE }.forEach { episode ->
