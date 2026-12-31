@@ -183,8 +183,6 @@
             android:layout_height="10dp"
             app:bar_height="2dp"
             app:touch_target_height="10dp"
-            app:scrubber_enabled="true"
-            app:scrubber_size="4dp"
             app:scrubber_dragged_size="6dp"
             app:played_color="#A855F7"
             app:buffered_color="#667080"
