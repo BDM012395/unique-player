@@ -124,6 +124,6 @@ jobs:
           target_commitish: multiplayer
           draft: false
           prerelease: false
-          overwrite_files: false
+          overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
           body: "MultiPlayer v1.3.6 restores the inline player within the active Home, Movies, Series, Live TV and IPTV section. Switching sections stops and releases the previous playback session. Starting a title shows the player in the active section and scrolls it into view. Preserves the existing application ID, namespace, and release signing identity."
