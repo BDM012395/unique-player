@@ -2030,7 +2030,10 @@ private fun showAddLinkDialog() {
         val seriesName: String = "",
         val seasonName: String = "",
         val country: String = "",
-        val tags: String = ""
+        val tags: String = "",
+        val industry: String = "",
+        val featured: Boolean = false,
+        val trending: Boolean = false
     )
 
     private val remoteMediaEntries = mutableListOf<RemoteMediaEntry>()
@@ -2125,7 +2128,10 @@ private fun showAddLinkDialog() {
                             item.optString("seriesName").trim(),
                             item.optString("seasonName").trim(),
                             item.optString("country").trim().ifBlank { item.optString("originCountry").trim() }.ifBlank { item.optString("productionCountry").trim() },
-                            item.optString("tags").trim()
+                            item.optString("tags").trim(),
+                            item.optString("industry").trim(),
+                            item.optBoolean("featured", false),
+                            item.optBoolean("trending", false)
                         ))
                     }
                 }
@@ -2144,142 +2150,152 @@ private fun showAddLinkDialog() {
     }
 
 
+    private val homeHeroHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var homeHeroTick: Runnable? = null
+
     private fun renderHomeCatalogRows() {
         val host = findViewById<LinearLayout>(R.id.home_catalog_sections) ?: return
         host.removeAllViews()
-        val featuredHost = findViewById<LinearLayout>(R.id.featured_media_carousel)
-        featuredHost?.removeAllViews()
-        val featured = remoteMediaEntries.filter {
-            it.category == "Movies" || it.category == "Series"
-        }.filter { it.posterUrl.startsWith("https://") || it.posterUrl.startsWith("http://") }
-            .distinctBy { it.id }.take(10)
-        if (featured.isNotEmpty()) {
-            val density = resources.displayMetrics.density
-            fun heroDp(value: Int) = (value * density).toInt()
-            val heroRow = featuredHost
-            if (heroRow != null) featured.forEach { entry ->
-                val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(heroDp(3), heroDp(3), heroDp(10), heroDp(7))
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener { showRemoteMediaDetails(entry) }
-                }
-                val poster = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(heroDp(190), heroDp(270))
-                    scaleType = ImageView.ScaleType.CENTER_CROP
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(0xFF20283A.toInt())
-                        cornerRadius = heroDp(12).toFloat()
-                    }
-                    contentDescription = entry.title
-                }
-                card.addView(poster)
-                loadRemoteSeriesPoster(poster, entry.posterUrl, 270)
-                card.addView(TextView(this).apply {
-                    text = entry.title
-                    textSize = 12f
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(0xFFF3F5FA.toInt())
-                    setPadding(heroDp(2), heroDp(5), heroDp(2), 0)
-                }, LinearLayout.LayoutParams(heroDp(190), -2))
-                heroRow.addView(card)
-            }
-        }
-        val groups = listOf(
-            "My Library" to libraryEntries.filter { it.category in listOf("Movies", "Series", "Videos") }.take(12).map {
-                RemoteMediaEntry(id = "local-" + it.uri.hashCode(), title = it.title, category = it.category, streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
-            },
-            "Movies" to remoteMediaEntries.filter { it.category == "Movies" }.take(12),
-            "Series" to remoteMediaEntries.filter { it.category == "Series" }.take(12),
-            "Live TV & Sports" to (remoteMediaEntries.filter { it.category == "Live TV & Sports" } +
-                libraryEntries.filter { it.category == "Live Sports" }.map {
-                    RemoteMediaEntry(id = "live-" + it.uri.hashCode(), title = it.title, category = "Live TV & Sports", streamUrl = it.uri, language = it.language, playbackValue = it.uri, isPlaylist = it.isPlaylist)
-                }).distinctBy { it.playbackValue }.take(12)
-        )
+        val heroHost = findViewById<LinearLayout>(R.id.featured_media_carousel)
+        heroHost?.removeAllViews()
+        homeHeroTick?.let { homeHeroHandler.removeCallbacks(it) }
+        val movies = remoteMediaEntries.filter { it.category == "Movies" && it.posterUrl.startsWith("http") }.distinctBy { it.id }
+        val series = remoteMediaEntries.filter { it.category == "Series" && it.posterUrl.startsWith("http") }.distinctBy { it.id }
         val density = resources.displayMetrics.density
-        fun dpHome(v: Int) = (v * density).toInt()
-        groups.forEach { (heading, entries) ->
-            if (entries.isEmpty()) return@forEach
+        fun hdp(v: Int) = (v * density).toInt()
+        fun split(raw: String) = raw.split(",", ";", "|", "/").map { it.trim().lowercase() }.filter { it.isNotBlank() }
+        fun has(entry: RemoteMediaEntry, vararg terms: String): Boolean {
+            val haystack = (entry.genre + " " + entry.tags + " " + entry.language + " " + entry.country + " " + entry.industry).lowercase()
+            return terms.any { term -> haystack.contains(term.lowercase()) }
+        }
+        val heroItems = movies.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
+            .thenByDescending { it.year.toIntOrNull() ?: 0 }).take(7)
+        if (heroHost != null && heroItems.isNotEmpty()) {
+            val frame = FrameLayout(this).apply {
+                layoutParams = LinearLayout.LayoutParams(-1, hdp(315))
+                background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF18243A.toInt()); cornerRadius = hdp(16).toFloat() }
+                clipToOutline = true
+                isClickable = true
+                isFocusable = true
+            }
+            val poster = ImageView(this).apply {
+                layoutParams = FrameLayout.LayoutParams(-1, -1)
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                contentDescription = "Featured movie"
+            }
+            frame.addView(poster)
+            val shade = View(this).apply {
+                background = android.graphics.drawable.GradientDrawable(
+                    android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(0x00000000, 0xE6000000.toInt())
+                )
+                layoutParams = FrameLayout.LayoutParams(-1, hdp(150), android.view.Gravity.BOTTOM)
+            }
+            frame.addView(shade)
+            val overlay = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                gravity = android.view.Gravity.BOTTOM
+                setPadding(hdp(16), hdp(12), hdp(16), hdp(16))
+                layoutParams = FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM)
+            }
+            val title = TextView(this).apply {
+                textSize = 20f; maxLines = 2; setTextColor(-1)
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            }
+            overlay.addView(title)
+            overlay.addView(TextView(this).apply {
+                text = "FEATURED MOVIE  •  WATCH NOW  ›"
+                textSize = 10f; letterSpacing = .08f; setTextColor(0xFFFFC94A.toInt())
+                setPadding(0, hdp(5), 0, 0)
+            })
+            frame.addView(overlay)
+            heroHost.addView(frame)
+            var heroIndex = 0
+            fun showHero(index: Int) {
+                val item = heroItems[index]
+                title.text = item.title + if (item.year.isNotBlank()) "  •  " + item.year else ""
+                poster.contentDescription = item.title
+                loadRemoteSeriesPoster(poster, item.posterUrl, 315)
+                frame.setOnClickListener { showRemoteMediaDetails(item) }
+            }
+            showHero(heroIndex)
+            val tick = object : Runnable {
+                override fun run() {
+                    if (activeBottomSection != "Home" || isFinishing || isDestroyed) return
+                    heroIndex = (heroIndex + 1) % heroItems.size
+                    showHero(heroIndex)
+                    homeHeroHandler.postDelayed(this, 5500L)
+                }
+            }
+            homeHeroTick = tick
+            if (heroItems.size > 1) homeHeroHandler.postDelayed(tick, 5500L)
+        }
+
+        fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String) {
+            if (items.isEmpty()) return
             val titleRow = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dpHome(12), 0, dpHome(8))
+                orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, hdp(14), 0, hdp(7))
             }
             titleRow.addView(TextView(this).apply {
-                text = heading
-                textSize = 18f
-                setTextColor(android.graphics.Color.WHITE)
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                text = heading; textSize = 17f; setTextColor(-1); typeface = android.graphics.Typeface.DEFAULT_BOLD
             }, LinearLayout.LayoutParams(0, -2, 1f))
             titleRow.addView(TextView(this).apply {
-                text = "SEE ALL  ›"
-                textSize = 10f
-                letterSpacing = .08f
-                setTextColor(0xFFFFC94A.toInt())
-                setPadding(dpHome(8), dpHome(8), 0, dpHome(8))
-                setOnClickListener {
-                    when (heading) {
-                        "My Library" -> showLibrary(null)
-                        "Movies" -> showRemoteMediaGrid("Movies")
-                        "Series" -> showRemoteMediaGrid("Series")
-                        else -> {
-                            refreshRemoteMediaCatalog { showRemoteMediaGrid("Live TV & Sports") }
-                        }
-                    }
-                }
+                text = "MORE  ›"; textSize = 10f; letterSpacing = .08f; setTextColor(0xFFFFC94A.toInt())
+                setPadding(hdp(8), hdp(8), 0, hdp(8))
+                setOnClickListener { showRemoteMediaGrid(target) }
             })
             host.addView(titleRow)
-            val strip = HorizontalScrollView(this).apply {
-                isHorizontalScrollBarEnabled = false
-                clipToPadding = false
-            }
+            val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            entries.forEach { entry ->
+            items.distinctBy { if (target == "Series") it.seriesName.ifBlank { it.id } else it.id }.take(30).forEach { entry ->
                 val card = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dpHome(4), dpHome(4), dpHome(10), dpHome(5))
-                    isClickable = true
-                    isFocusable = true
-                    setOnClickListener {
-                        if (entry.id.startsWith("local-")) playSavedStream(entry.playbackValue, entry.title)
-                        else showRemoteMediaDetails(entry)
-                    }
+                    orientation = LinearLayout.VERTICAL; setPadding(hdp(4), hdp(4), hdp(10), hdp(5))
+                    isClickable = true; isFocusable = true
+                    setOnClickListener { showRemoteMediaDetails(entry) }
                 }
-                val poster = ImageView(this).apply {
-                    layoutParams = LinearLayout.LayoutParams(dpHome(116), dpHome(164))
+                val image = ImageView(this).apply {
+                    layoutParams = LinearLayout.LayoutParams(hdp(116), hdp(164))
                     scaleType = ImageView.ScaleType.CENTER_CROP
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        setColor(0xFF20283A.toInt())
-                        cornerRadius = dpHome(10).toFloat()
-                    }
+                    background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF20283A.toInt()); cornerRadius = hdp(10).toFloat() }
                     contentDescription = entry.title
                 }
-                card.addView(poster)
-                if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(poster, entry.posterUrl, 164)
-                else poster.setBackgroundColor(0xFF20283A.toInt())
+                card.addView(image)
+                if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(image, entry.posterUrl, 164)
                 card.addView(TextView(this).apply {
-                    text = entry.title
-                    textSize = 11f
-                    maxLines = 2
-                    ellipsize = android.text.TextUtils.TruncateAt.END
-                    setTextColor(0xFFF3F5FA.toInt())
-                    setPadding(dpHome(2), dpHome(5), dpHome(2), 0)
-                }, LinearLayout.LayoutParams(dpHome(116), -2))
+                    text = entry.title; textSize = 11f; maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF3F5FA.toInt())
+                    setPadding(hdp(2), hdp(5), hdp(2), 0)
+                }, LinearLayout.LayoutParams(hdp(116), -2))
                 row.addView(card)
             }
-            strip.addView(row)
-            host.addView(strip)
+            strip.addView(row); host.addView(strip)
         }
-        if (host.childCount == 0) {
-            host.addView(TextView(this).apply {
-                text = "Your movie, series and live catalog will appear here when the online catalog is available. Use Add Link or Import to build your personal library."
-                textSize = 13f
-                setTextColor(0xFF9AA8BD.toInt())
-                setPadding(0, dpHome(14), 0, dpHome(14))
-            })
-        }
+        addHomeRow("Latest Movies", movies.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12), "Movies")
+        addHomeRow("Latest Series", series.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12), "Series")
+        addHomeRow("Trending Movies", movies.filter { it.trending || it.featured }.ifEmpty { movies.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 } }.take(12), "Movies")
+        addHomeRow("Popular Series", series.filter { it.trending || it.featured }.ifEmpty { series.sortedByDescending { it.rating.toDoubleOrNull() ?: 0.0 } }.take(12), "Series")
+        addHomeRow("Bollywood Movies", movies.filter { it.industry.equals("Bollywood", true) || has(it, "bollywood") || split(it.language).any { v -> v in listOf("hindi") } }, "Movies")
+        addHomeRow("Hollywood Movies", movies.filter { it.industry.equals("Hollywood", true) || has(it, "hollywood") }, "Movies")
+        addHomeRow("South Indian Movies", movies.filter { it.industry.equals("South Indian", true) || has(it, "south indian", "tamil", "telugu", "malayalam", "kannada") }, "Movies")
+        addHomeRow("Horror Movies", movies.filter { has(it, "horror") }, "Movies")
+        addHomeRow("Action Movies", movies.filter { has(it, "action") }, "Movies")
+        addHomeRow("Thriller & Mystery Movies", movies.filter { has(it, "thriller", "mystery", "crime") }, "Movies")
+        addHomeRow("Romance Movies", movies.filter { has(it, "romance", "romantic") }, "Movies")
+        addHomeRow("Comedy Movies", movies.filter { has(it, "comedy") }, "Movies")
+        addHomeRow("Sci-Fi & Fantasy Movies", movies.filter { has(it, "sci-fi", "science fiction", "fantasy") }, "Movies")
+        addHomeRow("Animation & Family Movies", movies.filter { has(it, "animation", "family") }, "Movies")
+        addHomeRow("Hindi Series", series.filter { has(it, "hindi") }, "Series")
+        addHomeRow("Korean Series", series.filter { has(it, "korean", "korea") }, "Series")
+        addHomeRow("International Series", series.filter { it.country.isNotBlank() && !has(it, "india", "hindi", "korean") }, "Series")
+        addHomeRow("Crime & Thriller Series", series.filter { has(it, "crime", "thriller", "mystery") }, "Series")
+        addHomeRow("Action Series", series.filter { has(it, "action") }, "Series")
+        addHomeRow("Romance & Drama Series", series.filter { has(it, "romance", "drama") }, "Series")
+        addHomeRow("Comedy Series", series.filter { has(it, "comedy") }, "Series")
+        if (host.childCount == 0) host.addView(TextView(this).apply {
+            text = "Your movie and series collections will appear here when the online catalog is available."
+            textSize = 13f; setTextColor(0xFF9AA8BD.toInt()); setPadding(0, hdp(14), 0, hdp(14))
+        })
     }
 
     private fun loadCachedMediaCatalog() {
@@ -2328,7 +2344,8 @@ private fun showAddLinkDialog() {
                         mediaPlaybackValue(item, stream), item.optBoolean("playlist", false), playbackConfigId,
                         item.optString("seriesName").trim(), item.optString("seasonName").trim(),
                         item.optString("country").trim().ifBlank { item.optString("originCountry").trim() }.ifBlank { item.optString("productionCountry").trim() },
-                        item.optString("tags").trim()
+                        item.optString("tags").trim(), item.optString("industry").trim(),
+                        item.optBoolean("featured", false), item.optBoolean("trending", false)
                     ))
                 }
             }
@@ -3005,6 +3022,7 @@ private fun showAddLinkDialog() {
             splitMetadata(entry.genre).forEach { result.add("Genre" to it) }
             splitMetadata(entry.language).forEach { result.add("Language" to it) }
             splitMetadata(entry.country).forEach { result.add("Country" to it) }
+            splitMetadata(entry.industry).forEach { result.add("Industry" to it) }
             splitMetadata(entry.tags).forEach { tag ->
                 val normalized = tag.trim()
                 if (normalized.isNotBlank()) result.add("Collection" to normalized)
@@ -3056,9 +3074,48 @@ private fun showAddLinkDialog() {
 
             val featured = browseEntries.sortedByDescending { it.year.toIntOrNull() ?: 0 }.take(12)
             if (featured.isNotEmpty()) addPosterRow(
-                if (category == "Movies") "Recently Added Movies" else "Popular Series",
+                if (category == "Movies") "Latest Movies" else "Latest Series",
                 featured
             ) { render(search.text.toString(), "", "") }
+
+            val curated = if (category == "Movies") listOf(
+                "Bollywood" to listOf("industry:bollywood", "language:hindi"),
+                "Hollywood" to listOf("industry:hollywood", "tag:hollywood"),
+                "South Indian" to listOf("industry:south indian", "language:tamil", "language:telugu", "language:malayalam", "language:kannada"),
+                "Horror Movies" to listOf("genre:horror"),
+                "Action Movies" to listOf("genre:action"),
+                "Thriller & Mystery" to listOf("genre:thriller", "genre:mystery", "genre:crime"),
+                "Romance" to listOf("genre:romance", "genre:romantic"),
+                "Comedy" to listOf("genre:comedy"),
+                "Sci-Fi & Fantasy" to listOf("genre:sci-fi", "genre:science fiction", "genre:fantasy"),
+                "Animation" to listOf("genre:animation"),
+                "Family Movies" to listOf("genre:family")
+            ) else listOf(
+                "Popular Series" to listOf("tag:popular", "tag:trending", "tag:featured"),
+                "Hindi Series" to listOf("language:hindi"),
+                "Korean Series" to listOf("language:korean", "country:korea"),
+                "International Series" to listOf("tag:international"),
+                "Crime & Thriller" to listOf("genre:crime", "genre:thriller", "genre:mystery"),
+                "Action" to listOf("genre:action"),
+                "Romance & Drama" to listOf("genre:romance", "genre:drama"),
+                "Comedy" to listOf("genre:comedy")
+            )
+            curated.forEach { (heading, rules) ->
+                val matches = browseEntries.filter { entry -> rules.any { rule ->
+                    val parts = rule.split(":", limit = 2)
+                    val values = when (parts[0]) {
+                        "industry" -> entry.industry
+                        "language" -> entry.language
+                        "country" -> entry.country
+                        "genre" -> entry.genre
+                        else -> entry.tags
+                    }
+                    splitMetadata(values).any { it.contains(parts[1], true) }
+                } }
+                if (matches.isNotEmpty()) addPosterRow(heading, matches.take(30)) {
+                    render(search.text.toString(), "", "")
+                }
+            }
 
             orderedGroups.forEach { group ->
                 val kind = group.key.first
@@ -5082,7 +5139,7 @@ private fun showAddLinkDialog() {
         // when the user dismisses the PiP window with the system X).
         super.onStop()
     }
-    override fun onDestroy() { movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
+    override fun onDestroy() { homeHeroTick?.let { homeHeroHandler.removeCallbacks(it) }; movieAdHandler.removeCallbacks(movieAdTick); pv.player = null; player?.release(); player = null; super.onDestroy() }
 
     companion object {
         private const val ACTION_PIP_CLOSE = "com.manutech.universalstreamplayer.PIP_CLOSE"
