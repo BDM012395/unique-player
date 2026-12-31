@@ -2993,6 +2993,10 @@ private fun showAddLinkDialog() {
             else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
             else playSavedStream(entry.playbackValue, entry.title, isMovieContent = category == "Movies")
         }
+        lateinit var render: (String, String, String) -> Unit
+        lateinit var renderEntries: (List<RemoteMediaEntry>, List<RemoteMediaEntry>) -> Unit
+        lateinit var addPosterRow: (String, List<RemoteMediaEntry>, () -> Unit) -> Unit
+
         fun splitMetadata(raw: String): List<String> =
             raw.split(",", ";", "|", "/").map { it.trim() }.filter { it.isNotBlank() }.distinctBy { it.lowercase() }
 
@@ -3008,7 +3012,7 @@ private fun showAddLinkDialog() {
             return result.distinctBy { it.first.lowercase() + "|" + it.second.lowercase() }
         }
 
-        fun render(queryText: String = "", selectedKind: String = "", selectedValue: String = "") {
+        render = fun(queryText: String, selectedKind: String, selectedValue: String) {
             content.removeAllViews()
             val query = queryText.trim()
             val filtered = entries.filter {
@@ -3025,7 +3029,7 @@ private fun showAddLinkDialog() {
                         text = "‹  ALL CATEGORIES"
                         textSize = 12f; typeface = android.graphics.Typeface.DEFAULT_BOLD
                         setTextColor(0xFFB69BFF.toInt()); setPadding(dp(4), dp(5), dp(4), dp(12))
-                        setOnClickListener { render(search.text.toString()) }
+                        setOnClickListener { render(search.text.toString(), "", "") }
                     })
                 }
                 renderEntries(selected, selected)
@@ -3075,7 +3079,7 @@ private fun showAddLinkDialog() {
             })
         }
 
-        fun renderEntries(selected: List<RemoteMediaEntry>, allEntries: List<RemoteMediaEntry>) {
+        renderEntries = fun(selected: List<RemoteMediaEntry>, allEntries: List<RemoteMediaEntry>) {
             if (category == "Series") {
                 val groups = selected.groupBy { it.seriesName.trim().ifBlank { it.title.trim() } }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
                 groups.forEach { (seriesName, episodes) ->
@@ -3174,7 +3178,7 @@ private fun showAddLinkDialog() {
             })
         }
 
-        fun addPosterRow(title: String, rowEntries: List<RemoteMediaEntry>, onMore: () -> Unit) {
+        addPosterRow = fun(title: String, rowEntries: List<RemoteMediaEntry>, onMore: () -> Unit) {
             if (rowEntries.isEmpty()) return
             val titleRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
@@ -3226,7 +3230,7 @@ private fun showAddLinkDialog() {
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { render(s?.toString().orEmpty()) }
             override fun afterTextChanged(s: android.text.Editable?) {}
         })
-        render()
+        render("", "", "")
         sectionScreenContainer = screen
         rootFrame.addView(screen, FrameLayout.LayoutParams(-1, -1))
         bottomNavigation.bringToFront()
