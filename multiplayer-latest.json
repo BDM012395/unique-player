@@ -1,7 +1,7 @@
 {
-  "version": "1.3.1",
-  "versionCode": 32,
+  "version": "1.3.2",
+  "versionCode": 33,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.1/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.3.1 fixes delayed catalog navigation callbacks so switching between Movies, Series, and Live TV cannot be overridden by an older response. The Home screen also features combined Movies & Series shelves and metadata-driven discovery rows. IPTV remains unchanged. Preserves the existing application ID, namespace, and release signing identity."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.2/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.2 fixes player initialization by correcting the quality-control view type, hides bottom navigation in landscape fullscreen, and preserves player cleanup when switching sections. Preserves the existing application ID, namespace, and release signing identity."
 }
