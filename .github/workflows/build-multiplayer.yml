@@ -59,22 +59,22 @@ jobs:
       - name: Configure the existing MultiPlayer release signing key
         if: github.event_name != 'pull_request'
         env:
-          MULTIPLAYER_KEYSTORE_BASE64: ${{ secrets.MULTIPLAYER_KEYSTORE_BASE64 }}
-          MULTIPLAYER_KEYSTORE_PASSWORD: ${{ secrets.MULTIPLAYER_KEYSTORE_PASSWORD }}
-          MULTIPLAYER_KEY_ALIAS: ${{ secrets.MULTIPLAYER_KEY_ALIAS }}
-          MULTIPLAYER_KEY_PASSWORD: ${{ secrets.MULTIPLAYER_KEY_PASSWORD }}
+          UNIQUE_KEYSTORE_BASE64: ${{ secrets.UNIQUE_KEYSTORE_BASE64 }}
+          UNIQUE_KEYSTORE_PASSWORD: ${{ secrets.UNIQUE_KEYSTORE_PASSWORD }}
+          UNIQUE_KEY_ALIAS: ${{ secrets.UNIQUE_KEY_ALIAS }}
+          UNIQUE_KEY_PASSWORD: ${{ secrets.UNIQUE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          test -n "$MULTIPLAYER_KEYSTORE_BASE64"
-          test -n "$MULTIPLAYER_KEYSTORE_PASSWORD"
-          test -n "$MULTIPLAYER_KEY_ALIAS"
-          test -n "$MULTIPLAYER_KEY_PASSWORD"
-          echo "$MULTIPLAYER_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/multiplayer-release.jks"
+          test -n "$UNIQUE_KEYSTORE_BASE64"
+          test -n "$UNIQUE_KEYSTORE_PASSWORD"
+          test -n "$UNIQUE_KEY_ALIAS"
+          test -n "$UNIQUE_KEY_PASSWORD"
+          echo "$UNIQUE_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/multiplayer-release.jks"
           chmod 600 "$RUNNER_TEMP/multiplayer-release.jks"
           echo "MULTIPLAYER_KEYSTORE_PATH=$RUNNER_TEMP/multiplayer-release.jks" >> "$GITHUB_ENV"
-          echo "MULTIPLAYER_KEYSTORE_PASSWORD=$MULTIPLAYER_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "MULTIPLAYER_KEY_ALIAS=$MULTIPLAYER_KEY_ALIAS" >> "$GITHUB_ENV"
-          echo "MULTIPLAYER_KEY_PASSWORD=$MULTIPLAYER_KEY_PASSWORD" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEYSTORE_PASSWORD=$UNIQUE_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEY_ALIAS=$UNIQUE_KEY_ALIAS" >> "$GITHUB_ENV"
+          echo "MULTIPLAYER_KEY_PASSWORD=$UNIQUE_KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build release APK
         working-directory: multiplayer-player
