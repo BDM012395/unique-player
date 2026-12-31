@@ -71,6 +71,8 @@ class MainActivity : AppCompatActivity() {
     private var sectionPlayerOriginalIndex: Int = -1
     private var sectionPlayerOriginalParams: ViewGroup.LayoutParams? = null
     private var activeBottomSection: String = "Home"
+    // Invalidates delayed catalog callbacks when the user switches sections.
+    private var sectionNavigationGeneration: Long = 0L
     private lateinit var playerContainer: FrameLayout
     private var isFullscreen = false
     private var pipRequestInProgress = false
@@ -2144,7 +2146,7 @@ private fun showAddLinkDialog() {
             } catch (_: Exception) {
                 // Keep the last known-good catalog when the API is temporarily unavailable.
                 // The caller may update dialogs/views, so always invoke it on the UI thread.
-                runOnUiThread { renderHomeCatalogRows(); onComplete?.invoke() }
+                runOnUiThread { onComplete?.invoke() }
             }
         }.start()
     }
@@ -2986,6 +2988,8 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
+        // Every navigation action supersedes callbacks started by the previous section.
+        val navigationRequest = ++sectionNavigationGeneration
         activeBottomSection = section
         updateBottomNavigationSelection()
         if (isIptvScreen) closeIptvScreen()
@@ -3005,6 +3009,10 @@ private fun showAddLinkDialog() {
             else -> "Live TV & Sports"
         }
         refreshRemoteMediaCatalog {
+            // A slower response from an earlier tap must never replace the current section.
+            if (navigationRequest != sectionNavigationGeneration || activeBottomSection != section || isIptvScreen) {
+                return@refreshRemoteMediaCatalog
+            }
             showRemoteMediaGrid(category)
             bottomNavigation.bringToFront()
         }
