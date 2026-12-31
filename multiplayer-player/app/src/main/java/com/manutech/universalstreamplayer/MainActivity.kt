@@ -2237,6 +2237,11 @@ private fun showAddLinkDialog() {
 
         fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String?) {
             if (items.isEmpty()) return
+            val displayItems = if (target == "Series") {
+                items.groupBy { remoteSeriesName(it) }.values.mapNotNull { group ->
+                    group.firstOrNull { it.posterUrl.isNotBlank() } ?: group.firstOrNull()
+                }
+            } else items
             val titleRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(0, hdp(14), 0, hdp(7))
@@ -2252,11 +2257,17 @@ private fun showAddLinkDialog() {
             host.addView(titleRow)
             val strip = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; clipToPadding = false }
             val row = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            items.distinctBy { if (target == "Series") it.seriesName.ifBlank { it.id } else it.id }.take(30).forEach { entry ->
+            displayItems.distinctBy { if (target == "Series") remoteSeriesName(it) else it.id }.take(30).forEach { entry ->
                 val card = LinearLayout(this).apply {
                     orientation = LinearLayout.VERTICAL; setPadding(hdp(4), hdp(4), hdp(10), hdp(5))
                     isClickable = true; isFocusable = true
-                    setOnClickListener { showRemoteMediaDetails(entry) }
+                    setOnClickListener {
+                        if (target == "Series") {
+                            val name = remoteSeriesName(entry)
+                            val matching = remoteMediaEntries.filter { remoteSeriesName(it).equals(name, true) }
+                            showRemoteSeriesSeasons(name, matching)
+                        } else showRemoteMediaDetails(entry)
+                    }
                 }
                 val image = ImageView(this).apply {
                     layoutParams = LinearLayout.LayoutParams(hdp(116), hdp(164))
@@ -2267,7 +2278,7 @@ private fun showAddLinkDialog() {
                 card.addView(image)
                 if (entry.posterUrl.isNotBlank()) loadRemoteSeriesPoster(image, entry.posterUrl, 164)
                 card.addView(TextView(this).apply {
-                    text = entry.title; textSize = 11f; maxLines = 2
+                    text = if (target == "Series") remoteSeriesName(entry) else entry.title; textSize = 11f; maxLines = 2
                     ellipsize = android.text.TextUtils.TruncateAt.END; setTextColor(0xFFF3F5FA.toInt())
                     setPadding(hdp(2), hdp(5), hdp(2), 0)
                 }, LinearLayout.LayoutParams(hdp(116), -2))
