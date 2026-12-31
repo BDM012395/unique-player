@@ -67,6 +67,9 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootScroll: ScrollView
     private lateinit var bottomNavigation: LinearLayout
     private var sectionScreenContainer: LinearLayout? = null
+    private var sectionPlayerOriginalParent: ViewGroup? = null
+    private var sectionPlayerOriginalIndex: Int = -1
+    private var sectionPlayerOriginalParams: ViewGroup.LayoutParams? = null
     private var activeBottomSection: String = "Home"
     private lateinit var playerContainer: FrameLayout
     private var isFullscreen = false
@@ -152,7 +155,7 @@ class MainActivity : AppCompatActivity() {
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(rootScroll) { view, insets ->
             if (isFullscreen) view.setPadding(0, 0, 0, 0) else {
                 val navBottom = insets.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom
-                val safeBottom = navBottom + (32 * resources.displayMetrics.density).toInt()
+                val safeBottom = navBottom + dp(88)
                 view.setPadding(view.paddingLeft, view.paddingTop, view.paddingRight, safeBottom)
             }
             insets
@@ -1961,6 +1964,9 @@ private fun showAddLinkDialog() {
 
         iptvScreenContainer = screen
         originalParent.addView(screen, android.view.ViewGroup.LayoutParams(-1, -1))
+        activeBottomSection = "IPTV"
+        updateBottomNavigationSelection()
+        bottomNavigation.bringToFront()
     }
 
     private fun closeIptvScreen() {
@@ -2854,7 +2860,30 @@ private fun showAddLinkDialog() {
         }
     }
 
+    private fun attachPlayerToCatalogScreen(screen: LinearLayout) {
+        if (sectionPlayerOriginalParent != null) return
+        val parent = playerContainer.parent as? ViewGroup ?: return
+        sectionPlayerOriginalParent = parent
+        sectionPlayerOriginalIndex = parent.indexOfChild(playerContainer)
+        sectionPlayerOriginalParams = playerContainer.layoutParams
+        parent.removeView(playerContainer)
+        screen.addView(playerContainer, 1, LinearLayout.LayoutParams(-1, dp(220)))
+        playerContainer.visibility = View.VISIBLE
+    }
+
+    private fun restorePlayerFromCatalogScreen() {
+        val parent = sectionPlayerOriginalParent ?: return
+        (playerContainer.parent as? ViewGroup)?.removeView(playerContainer)
+        val index = sectionPlayerOriginalIndex.coerceIn(0, parent.childCount)
+        val params = sectionPlayerOriginalParams ?: ViewGroup.LayoutParams(-1, dp(220))
+        parent.addView(playerContainer, index, params)
+        sectionPlayerOriginalParent = null
+        sectionPlayerOriginalIndex = -1
+        sectionPlayerOriginalParams = null
+    }
+
     private fun closeIndependentCatalogScreen() {
+        restorePlayerFromCatalogScreen()
         sectionScreenContainer?.let { screen -> (screen.parent as? ViewGroup)?.removeView(screen) }
         sectionScreenContainer = null
         rootScroll.visibility = View.VISIBLE
@@ -2930,6 +2959,7 @@ private fun showAddLinkDialog() {
         screen.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
         fun playEntry(entry: RemoteMediaEntry) {
             stopPreviousPlaybackForIncomingLink()
+            attachPlayerToCatalogScreen(screen)
             setPlayerOnlyVisible(true)
             if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
             else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
@@ -4797,7 +4827,12 @@ private fun showAddLinkDialog() {
             playerContainer.visibility == View.VISIBLE && (player?.mediaItemCount ?: 0) > 0 ->
                 returnToHomeAndClosePlayer()
             isExternalPlayerOnly -> returnToHomeAndClosePlayer()
-            isIptvScreen -> closeIptvScreen()
+            isIptvScreen -> {
+                closeIptvScreen()
+                activeBottomSection = "Home"
+                updateBottomNavigationSelection()
+            }
+            sectionScreenContainer != null -> openBottomSection("Home")
             else -> super.onBackPressed()
         }
     }
