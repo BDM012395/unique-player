@@ -3049,10 +3049,15 @@ private fun showAddLinkDialog() {
                 }
             }
         }
+        if (::bottomNavigation.isInitialized) bottomNavigation.bringToFront()
         playerContainer.bringToFront()
         floatingPlayerHandle?.bringToFront()
-        if (::bottomNavigation.isInitialized) bottomNavigation.bringToFront()
-        floatingPlayerHandle?.bringToFront()
+    }
+
+    private fun restoreFloatingPlayerOnTop() {
+        if ((player?.mediaItemCount ?: 0) <= 0 || player?.playWhenReady != true) return
+        ensureFloatingPlayerAttached()
+        playerContainer.visibility = View.VISIBLE
     }
 
     private fun closeIndependentCatalogScreen() {
@@ -3076,11 +3081,13 @@ private fun showAddLinkDialog() {
         closeIndependentCatalogScreen()
         if (section == "Home") {
             rootScroll.visibility = View.VISIBLE
+            restoreFloatingPlayerOnTop()
             return
         }
         if (section == "IPTV") {
             showIptvCategories()
             bottomNavigation.bringToFront()
+            restoreFloatingPlayerOnTop()
             return
         }
         val category = when (section) {
@@ -3095,6 +3102,7 @@ private fun showAddLinkDialog() {
             }
             showRemoteMediaGrid(category)
             bottomNavigation.bringToFront()
+            restoreFloatingPlayerOnTop()
         }
     }
 
