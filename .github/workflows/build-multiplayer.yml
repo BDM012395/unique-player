@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.2.6 (versionCode 27): automatically scrolls the embedded player into view after selecting a video from a long list.
+# v1.2.7 (versionCode 28): metadata-driven category browsing for Movies and Series.
 # Re-trigger signed release workflow after merging the approved MultiPlayer update.
 
 on:
