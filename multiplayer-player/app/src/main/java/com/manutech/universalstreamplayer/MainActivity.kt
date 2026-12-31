@@ -2895,6 +2895,9 @@ private fun showAddLinkDialog() {
         restorePlayerFromCatalogScreen()
         sectionScreenContainer?.let { screen -> (screen.parent as? ViewGroup)?.removeView(screen) }
         sectionScreenContainer = null
+        isExternalPlayerOnly = false
+        for (index in 0 until rootContent.childCount) rootContent.getChildAt(index).visibility = View.VISIBLE
+        playerContainer.visibility = if ((player?.mediaItemCount ?: 0) > 0) View.VISIBLE else View.GONE
         rootScroll.visibility = View.VISIBLE
     }
 
