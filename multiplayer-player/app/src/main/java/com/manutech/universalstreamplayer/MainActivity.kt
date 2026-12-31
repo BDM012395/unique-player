@@ -2285,13 +2285,45 @@ private fun showAddLinkDialog() {
         addHomeRow("Comedy Movies", movies.filter { has(it, "comedy") }, "Movies")
         addHomeRow("Sci-Fi & Fantasy Movies", movies.filter { has(it, "sci-fi", "science fiction", "fantasy") }, "Movies")
         addHomeRow("Animation & Family Movies", movies.filter { has(it, "animation", "family") }, "Movies")
-        addHomeRow("Hindi Series", series.filter { has(it, "hindi") }, "Series")
-        addHomeRow("Korean Series", series.filter { has(it, "korean", "korea") }, "Series")
-        addHomeRow("International Series", series.filter { it.country.isNotBlank() && !has(it, "india", "hindi", "korean") }, "Series")
-        addHomeRow("Crime & Thriller Series", series.filter { has(it, "crime", "thriller", "mystery") }, "Series")
-        addHomeRow("Action Series", series.filter { has(it, "action") }, "Series")
-        addHomeRow("Romance & Drama Series", series.filter { has(it, "romance", "drama") }, "Series")
-        addHomeRow("Comedy Series", series.filter { has(it, "comedy") }, "Series")
+        // Discovery shelves use only explicit catalog metadata. Never infer a genre
+        // from a title, poster artwork, or an unrelated field such as country.
+        fun values(raw: String): Set<String> = split(raw).toSet()
+        fun genreOrTag(entry: RemoteMediaEntry, vararg terms: String): Boolean {
+            val explicit = values(entry.genre) + values(entry.tags)
+            return terms.any { term -> explicit.any { value -> value == term.lowercase() } }
+        }
+        fun industryIs(entry: RemoteMediaEntry, vararg names: String): Boolean =
+            values(entry.industry).any { value -> names.any { value == it.lowercase() } }
+        fun languageIs(entry: RemoteMediaEntry, vararg names: String): Boolean =
+            values(entry.language).any { value -> names.any { value == it.lowercase() } }
+        fun countryIs(entry: RemoteMediaEntry, vararg names: String): Boolean =
+            values(entry.country).any { value -> names.any { value == it.lowercase() } }
+
+        addHomeRow("Adventure Movies", movies.filter { genreOrTag(it, "adventure") }, "Movies")
+        addHomeRow("War & Military Movies", movies.filter { genreOrTag(it, "war", "military") }, "Movies")
+        addHomeRow("Documentary Movies", movies.filter { genreOrTag(it, "documentary") }, "Movies")
+        addHomeRow("Biography & True Story", movies.filter { genreOrTag(it, "biography", "true story", "based on true events") }, "Movies")
+        addHomeRow("Superhero Movies", movies.filter { genreOrTag(it, "superhero") }, "Movies")
+        addHomeRow("Sports Movies", movies.filter { genreOrTag(it, "sports", "sport") }, "Movies")
+        addHomeRow("Historical & Period Movies", movies.filter { genreOrTag(it, "historical", "history", "period") }, "Movies")
+        addHomeRow("Musical Movies", movies.filter { genreOrTag(it, "musical", "music") }, "Movies")
+        addHomeRow("Kids & Family Movies", movies.filter { genreOrTag(it, "kids", "children", "family") }, "Movies")
+        addHomeRow("Mind-Bending Movies", movies.filter { genreOrTag(it, "mind-bending", "psychological", "surreal") }, "Movies")
+
+        addHomeRow("Hindi Series", series.filter { languageIs(it, "hindi") }, "Series")
+        addHomeRow("Korean Series", series.filter { languageIs(it, "korean") || countryIs(it, "korea", "south korea") }, "Series")
+        addHomeRow("International Series", series.filter { it.country.isNotBlank() && !countryIs(it, "india", "korea", "south korea") }, "Series")
+        addHomeRow("Crime & Thriller Series", series.filter { genreOrTag(it, "crime", "thriller", "mystery") }, "Series")
+        addHomeRow("Action Series", series.filter { genreOrTag(it, "action") }, "Series")
+        addHomeRow("Romance & Drama Series", series.filter { genreOrTag(it, "romance", "drama") }, "Series")
+        addHomeRow("Comedy Series", series.filter { genreOrTag(it, "comedy") }, "Series")
+        addHomeRow("Adventure Series", series.filter { genreOrTag(it, "adventure") }, "Series")
+        addHomeRow("Documentary Series", series.filter { genreOrTag(it, "documentary") }, "Series")
+        addHomeRow("Fantasy Series", series.filter { genreOrTag(it, "fantasy") }, "Series")
+        addHomeRow("Supernatural Series", series.filter { genreOrTag(it, "supernatural") }, "Series")
+        addHomeRow("Historical Series", series.filter { genreOrTag(it, "historical", "history", "period") }, "Series")
+        addHomeRow("Sci-Fi Series", series.filter { genreOrTag(it, "sci-fi", "science fiction") }, "Series")
+        addHomeRow("Mini-Series", series.filter { genreOrTag(it, "mini-series", "miniseries", "limited series") }, "Series")
         if (host.childCount == 0) host.addView(TextView(this).apply {
             text = "Your movie and series collections will appear here when the online catalog is available."
             textSize = 13f; setTextColor(0xFF9AA8BD.toInt()); setPadding(0, hdp(14), 0, hdp(14))
