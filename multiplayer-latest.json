@@ -1,7 +1,7 @@
 {
-  "version": "1.2.9",
-  "versionCode": 30,
+  "version": "1.3.0",
+  "versionCode": 31,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.2.9/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.2.9 adds expanded metadata-driven discovery shelves for Movies and Series, including adventure, documentary, fantasy, historical, sports, and other curated categories. Shelves use explicit catalog metadata and do not infer genres from titles or poster artwork. Preserves the existing app identity, playback integrations, signing configuration, and Start.io ad integration."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.0/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.0 fixes delayed catalog navigation callbacks so switching between Movies, Series, and Live TV cannot be overridden by an older response. The Home screen also features combined Movies & Series shelves and metadata-driven discovery rows. IPTV remains unchanged. Preserves the existing application ID, namespace, and release signing identity."
 }
