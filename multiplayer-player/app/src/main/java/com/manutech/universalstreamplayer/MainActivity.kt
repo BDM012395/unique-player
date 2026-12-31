@@ -4802,6 +4802,9 @@ private fun showAddLinkDialog() {
         // visible while reattaching rootScroll, so player visibility must be finalized
         // after that restoration or the released PlayerView reappears as a black tile.
         if (isIptvScreen) closeIptvScreen()
+        closeIndependentCatalogScreen()
+        activeBottomSection = "Home"
+        updateBottomNavigationSelection()
         playerContainer.visibility = View.GONE
         findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
         backgroundAudioOnly = false
