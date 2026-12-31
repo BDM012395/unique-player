@@ -2988,9 +2988,25 @@ private fun showAddLinkDialog() {
     }
 
     private fun openBottomSection(section: String) {
-        // Browsing navigation must never destroy the active playback session.
-        // Keep the player alive while the user browses Movies, Series, Live TV or IPTV;
-        // playback is stopped only by the explicit player Close action or Back action.
+        // Switching sections closes the current playback session, as expected.
+        val previousSection = activeBottomSection
+        if (previousSection != section && !isInPictureInPictureMode &&
+            (player?.mediaItemCount ?: 0) > 0) {
+            synchronized(this) { playbackRequestGeneration++ }
+            player?.let { exo ->
+                exo.playWhenReady = false
+                exo.stop()
+                exo.clearMediaItems()
+                exo.release()
+            }
+            player = null
+            pv.player = null
+            playerContainer.visibility = View.GONE
+            findViewById<TextView>(R.id.player_section_title)?.visibility = View.GONE
+            backgroundAudioOnly = false
+            playerControlsLocked = false
+            isExternalPlayerOnly = false
+        }
         // Every navigation action supersedes callbacks started by the previous section.
         val navigationRequest = ++sectionNavigationGeneration
         activeBottomSection = section
@@ -4960,6 +4976,7 @@ private fun showAddLinkDialog() {
         url.clearFocus()
         window.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING)
         isFullscreen = true
+        bottomNavigation.visibility = View.GONE
         // The app-level bottom navigation is a sibling overlay of rootScroll, so hiding
         // the browsing page alone leaves the category bar over the video in landscape.
         bottomNavigation.visibility = View.GONE
