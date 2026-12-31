@@ -4499,6 +4499,15 @@ private fun showAddLinkDialog() {
         }
     }
 
+    private fun isDescendantOf(view: View, ancestor: ViewGroup): Boolean {
+        var parent: android.view.ViewParent? = view.parent
+        while (parent != null) {
+            if (parent === ancestor) return true
+            parent = (parent as? View)?.parent
+        }
+        return false
+    }
+
     private fun play(
         uri: Uri,
         mimeOverride: String?,
@@ -4834,7 +4843,18 @@ private fun showAddLinkDialog() {
                 // embedded player into view automatically instead of making the user scroll
                 // back to the top to find the playback surface.
                 rootScroll.post {
-                    if (!isFinishing && !isDestroyed && playerContainer.visibility == View.VISIBLE) {
+                    // Playback can be started from a section screen or while the player is
+                    // being moved into/out of fullscreen. The posted scroll callback may run
+                    // after playerContainer has been re-parented and is no longer a child of
+                    // rootScroll. Calling offsetDescendantRectToMyCoords in that state throws
+                    // IllegalArgumentException and crashes the app.
+                    if (!isFinishing &&
+                        !isDestroyed &&
+                        rootScroll.isAttachedToWindow &&
+                        playerContainer.isAttachedToWindow &&
+                        playerContainer.visibility == View.VISIBLE &&
+                        isDescendantOf(playerContainer, rootScroll)
+                    ) {
                         val playerBounds = Rect()
                         playerContainer.getDrawingRect(playerBounds)
                         rootScroll.offsetDescendantRectToMyCoords(playerContainer, playerBounds)
