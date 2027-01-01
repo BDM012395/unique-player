@@ -3193,7 +3193,12 @@ private fun showAddLinkDialog() {
             if (featured.isNotEmpty()) addPosterRow(
                 if (category == "Movies") "Latest Movies" else "Latest Series",
                 featured
-            ) { renderEntries(browseEntries, entries) }
+            ) {
+                val fullSelection = if (category == "Series") {
+                    entries.filter { full -> featured.any { remoteSeriesName(full).equals(remoteSeriesName(it), true) } }
+                } else browseEntries
+                renderEntries(fullSelection, entries)
+            }
 
             val curated = if (category == "Movies") listOf(
                 "Bollywood" to listOf("industry:bollywood", "language:hindi"),
@@ -3230,7 +3235,10 @@ private fun showAddLinkDialog() {
                     splitMetadata(values).any { it.contains(parts[1], true) }
                 } }
                 if (matches.isNotEmpty()) addPosterRow(heading, matches.take(30)) {
-                    renderEntries(matches, entries)
+                    val fullSelection = if (category == "Series") {
+                        entries.filter { full -> matches.any { remoteSeriesName(full).equals(remoteSeriesName(it), true) } }
+                    } else matches
+                    renderEntries(fullSelection, entries)
                 }
             }
 
@@ -3244,7 +3252,10 @@ private fun showAddLinkDialog() {
                     else -> value
                 }
                 addPosterRow(heading, group.value.distinctBy { if (category == "Series") remoteSeriesName(it) else it.id }.take(30)) {
-                    renderEntries(group.value, entries)
+                    val fullSelection = if (category == "Series") {
+                        entries.filter { full -> group.value.any { remoteSeriesName(full).equals(remoteSeriesName(it), true) } }
+                    } else group.value
+                    renderEntries(fullSelection, entries)
                 }
             }
             if (orderedGroups.isEmpty() && featured.isEmpty()) content.addView(TextView(this).apply {
