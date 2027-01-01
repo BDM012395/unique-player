@@ -1,3 +1,4 @@
+// MultiPlayer v1.3.8: preserve complete Series season and episode lists on MORE navigation.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
