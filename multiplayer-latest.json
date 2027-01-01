@@ -1,7 +1,7 @@
 {
-  "version": "1.3.7",
-  "versionCode": 38,
+  "version": "1.3.8",
+  "versionCode": 39,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.7/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.3.7 includes the Series navigation and grouping fixes, normalized series titles, correct series poster titles, full-list MORE navigation, and deduplicated Home Series shelf with season navigation. Preserves the existing application ID, namespace, and release signing identity."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.8/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.8 includes the Series navigation and grouping fixes, normalized series titles, correct series poster titles, full-list MORE navigation, and deduplicated Home Series shelf with season navigation, and fixes MORE lists to include every season and episode. Preserves the existing application ID, namespace, and release signing identity."
 }
