@@ -3562,122 +3562,217 @@ private fun showAddLinkDialog() {
             (resources.displayMetrics.heightPixels * 0.82f).toInt())
     }
 
+    private var homeSearchPanel: LinearLayout? = null
+    private var homeSearchOriginalVisibility: Map<View, Int> = emptyMap()
+
     private fun showContentSearchDialog() {
+        homeSearchPanel?.let { closeHomeInlineSearch(); return }
+        if (activeBottomSection != "Home" || rootContent.childCount == 0) return
+
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(12))
-            setBackgroundColor(0xFF0D1424.toInt())
-        }
-        val input = EditText(this).apply {
-            hint = "Search movies, series, sports, channels…"
-            setSingleLine(true)
-            inputType = android.text.InputType.TYPE_CLASS_TEXT
-            setTextColor(0xFFFFFFFF.toInt())
-            setHintTextColor(0xFF8D9AB8.toInt())
-            setPadding(dp(12), dp(10), dp(12), dp(10))
+            setPadding(dp(14), dp(12), dp(14), dp(14))
             background = android.graphics.drawable.GradientDrawable().apply {
-                setColor(0xFF182238.toInt()); cornerRadius = dp(14).toFloat()
+                setColor(0xFF101A2C.toInt()); cornerRadius = dp(18).toFloat()
                 setStroke(dp(1), 0x665C68A0)
             }
         }
-        val resultsScroll = ScrollView(this).apply {
-            visibility = View.GONE
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        val titleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
         }
-        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        resultsScroll.addView(results)
-        panel.addView(input, LinearLayout.LayoutParams(-1, -2))
-        panel.addView(resultsScroll)
-        val dialog = AlertDialog.Builder(this).setTitle("Search your entertainment").setView(panel)
-            .setNegativeButton("CLOSE", null).create()
-        input.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
-            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
-                refreshInlineContentSearch(s?.toString().orEmpty(), resultsScroll, results)
-            }
-            override fun afterTextChanged(s: android.text.Editable?) {}
+        titleRow.addView(TextView(this).apply {
+            text = "SEARCH EVERYTHING"; textSize = 12f; letterSpacing = 0.10f
+            setTextColor(0xFFB69BFF.toInt()); typeface = android.graphics.Typeface.DEFAULT_BOLD
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+        titleRow.addView(TextView(this).apply {
+            text = "✕  CLOSE"; textSize = 11f; setTextColor(0xFFFFC94A.toInt())
+            setPadding(dp(8), dp(6), dp(2), dp(6))
+            setOnClickListener { closeHomeInlineSearch() }
         })
-        dialog.show()
-        dialog.window?.setLayout((resources.displayMetrics.widthPixels * 0.94f).toInt(), (resources.displayMetrics.heightPixels * 0.78f).toInt())
-        input.requestFocus()
-    }
+        panel.addView(titleRow)
+        val input = EditText(this).apply {
+            hint = "Search movies, series, TV shows…"; setSingleLine(true)
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH
+            setTextColor(-1); setHintTextColor(0xFF8D9AB8.toInt()); textSize = 15f
+            setPadding(dp(13), dp(11), dp(13), dp(11))
+            background = android.graphics.drawable.GradientDrawable().apply {
+                setColor(0xFF1B2942.toInt()); cornerRadius = dp(13).toFloat()
+                setStroke(dp(1), 0x886A79B8.toInt())
+            }
+        }
+        panel.addView(input, LinearLayout.LayoutParams(-1, dp(48)).apply { topMargin = dp(10) })
+        val summary = TextView(this).apply {
+            text = "Movies  •  Series  •  TV & Sports"; textSize = 11f
+            setTextColor(0xFF9EADBF.toInt()); setPadding(dp(3), dp(8), dp(3), dp(7))
+        }
+        panel.addView(summary)
+        val results = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        panel.addView(results)
 
-    private fun refreshInlineContentSearch(queryText: String, scroll: ScrollView, results: LinearLayout) {
-        results.removeAllViews()
-        val query = queryText.trim()
-        if (query.isBlank()) {
-            scroll.visibility = View.GONE
-            return
-        }
-        // Keep IPTV completely outside this unified search. IPTV remains available
-        // only from its dedicated IPTV section; all other saved library categories
-        // (including Movies, Series, Live Sports and other channels) stay searchable.
-        val localMatches = libraryEntries.filter {
-            !it.category.equals("IPTV", true) &&
-                !it.category.startsWith("IPTV:", true) &&
-                (it.title.contains(query, true) ||
-                    it.seriesName.contains(query, true) ||
-                    it.seasonName.contains(query, true))
-        }
-        val remoteMatches = remoteMediaEntries.filter {
-            it.title.contains(query, true) ||
-                it.episodeTitle.contains(query, true) ||
-                it.season.contains(query, true) ||
-                it.genre.contains(query, true)
-        }
-        val seen = HashSet<String>()
-        var count = 0
-        fun addResult(title: String, subtitle: String, key: String, onClick: () -> Unit) {
-            if (!seen.add(key.lowercase())) return
-            count++
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                isClickable = true
-                isFocusable = true
-                setPadding(dp(10), dp(9), dp(10), dp(9))
-                setBackgroundColor(if (count % 2 == 0) 0xFF202630.toInt() else 0xFF191D24.toInt())
-                addView(TextView(this@MainActivity).apply {
-                    text = title
-                    textSize = 14f
-                    setTextColor(0xFFFFFFFF.toInt())
-                    setTypeface(null, android.graphics.Typeface.BOLD)
+        homeSearchOriginalVisibility = (0 until rootContent.childCount).map { rootContent.getChildAt(it) }
+            .filterIndexed { index, view ->
+                index > 0 && view.id != R.id.player_container && view.id != R.id.player_section_title
+            }.associateWith { it.visibility }
+        homeSearchOriginalVisibility.forEach { (view, _) -> view.visibility = View.GONE }
+        rootContent.addView(panel, 1)
+        homeSearchPanel = panel
+        rootScroll.post { rootScroll.smoothScrollTo(0, 0) }
+
+        fun renderSearch(rawQuery: String) {
+            results.removeAllViews()
+            val query = rawQuery.trim()
+            if (query.isBlank()) {
+                summary.text = "Movies  •  Series  •  TV & Sports"
+                results.addView(TextView(this).apply {
+                    text = "अपनी पसंद की Movie, Series या TV channel खोजें।"
+                    textSize = 13f; setTextColor(0xFFB8C4D3.toInt())
+                    setPadding(dp(4), dp(10), dp(4), dp(12))
                 })
-                addView(TextView(this@MainActivity).apply {
-                    text = subtitle
-                    textSize = 11f
-                    setTextColor(0xFF9EADBF.toInt())
-                    setPadding(0, dp(2), 0, 0)
+                return
+            }
+            fun matches(entry: RemoteMediaEntry): Boolean {
+                val fields = listOf(entry.title, entry.category, entry.seriesName, entry.episodeTitle, entry.season,
+                    entry.genre, entry.tags, entry.language, entry.country, entry.industry,
+                    entry.description, entry.director, entry.cast)
+                return fields.any { it.contains(query, true) }
+            }
+            val remote = remoteMediaEntries.filter(::matches).distinctBy { it.id }
+            val movies = remote.filter { it.category.equals("Movies", true) }
+            val seriesEpisodes = remote.filter { it.category.equals("Series", true) }
+            val series = seriesEpisodes.groupBy { remoteSeriesName(it) }.toSortedMap(String.CASE_INSENSITIVE_ORDER)
+            val tv = remote.filter { it.category.equals("Live TV & Sports", true) }
+            val local = libraryEntries.filter { e ->
+                !e.category.equals("IPTV", true) && !e.category.startsWith("IPTV:", true) &&
+                    listOf(e.title, e.seriesName, e.seasonName, e.category).any { it.contains(query, true) }
+            }
+            val total = movies.size + series.size + tv.size + local.size
+            summary.text = total.toString() + " RESULTS  •  Movies: " + movies.size +
+                "  •  Series: " + series.size + "  •  TV: " + tv.size
+
+            fun section(name: String, count: Int) {
+                if (count == 0) return
+                results.addView(TextView(this).apply {
+                    text = name + "  (" + count + ")"; textSize = 13f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(0xFFFFD36A.toInt()); setPadding(dp(3), dp(12), dp(3), dp(7))
                 })
-                setOnClickListener { onClick() }
             }
-            results.addView(row, LinearLayout.LayoutParams(-1, -2))
-        }
-        localMatches.forEach { entry ->
-            addResult(entry.title, entry.category, entry.uri) {
-                stopPreviousPlaybackForIncomingLink()
-                setPlayerOnlyVisible(true)
-                if (entry.isPlaylist) loadPlaylistUrl(entry.uri)
-                else playSavedStream(entry.uri, entry.title, isMovieContent = entry.category.contains("movie", true))
+            fun result(title: String, kind: String, detail: String, posterUrl: String, click: () -> Unit) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL; gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(8), dp(8), dp(10), dp(8))
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF1A263B.toInt()); cornerRadius = dp(12).toFloat()
+                    }
+                    isClickable = true; isFocusable = true; setOnClickListener { click() }
+                }
+                if (posterUrl.isNotBlank()) {
+                    val poster = ImageView(this).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(54), dp(72))
+                        scaleType = ImageView.ScaleType.CENTER_CROP; clipToOutline = true
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            setColor(0xFF26344D.toInt()); cornerRadius = dp(7).toFloat()
+                        }
+                        contentDescription = title + " poster"
+                    }
+                    loadRemoteSeriesPoster(poster, posterUrl, 72)
+                    row.addView(poster)
+                }
+                val textBox = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL; setPadding(dp(10), 0, dp(4), 0)
+                }
+                textBox.addView(TextView(this).apply {
+                    text = title; textSize = 14f; maxLines = 2; setTextColor(-1)
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                })
+                textBox.addView(TextView(this).apply {
+                    text = kind.uppercase(); textSize = 9f; letterSpacing = 0.08f
+                    setTextColor(0xFFC18BFF.toInt()); setPadding(0, dp(3), 0, dp(2))
+                })
+                if (detail.isNotBlank()) textBox.addView(TextView(this).apply {
+                    text = detail; textSize = 10f; maxLines = 2; setTextColor(0xFF9EADBF.toInt())
+                })
+                row.addView(textBox, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(TextView(this).apply { text = "›"; textSize = 24f; setTextColor(0xFF9EADBF.toInt()) })
+                results.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(6) })
             }
-        }
-        remoteMatches.forEach { entry ->
-            addResult(entry.title, entry.category, entry.playbackValue) {
-                stopPreviousPlaybackForIncomingLink()
-                setPlayerOnlyVisible(true)
-                if (entry.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(entry.playbackConfigId, entry.title)
-                else if (entry.isPlaylist) loadPlaylistUrl(entry.streamUrl)
-                else playSavedStream(entry.playbackValue, entry.title, isMovieContent = entry.category.equals("Movies", true))
+
+            section("MOVIES", movies.size)
+            movies.forEach { e ->
+                result(e.title, "Movie", listOf(e.year, e.genre, e.language).filter { it.isNotBlank() }.joinToString("  •  "), e.posterUrl) {
+                    showRemoteMediaDetails(e)
+                }
             }
-        }
-        if (count == 0) {
-            results.addView(TextView(this).apply {
-                text = "कोई matching content नहीं मिला।"
-                textSize = 13f
-                setTextColor(0xFFB8C4D3.toInt())
-                setPadding(dp(10), dp(14), dp(10), dp(14))
+            section("SERIES", series.size)
+            series.forEach { (name, episodes) ->
+                val poster = episodes.firstOrNull { it.posterUrl.isNotBlank() } ?: episodes.first()
+                val seasons = episodes.map { remoteSeasonLabel(it) }.distinct().size
+                result(name, "Series", seasons.toString() + " Seasons  •  " + episodes.size + " Episodes", poster.posterUrl) {
+                    val all = remoteMediaEntries.filter {
+                        it.category.equals("Series", true) && remoteSeriesName(it).equals(name, true)
+                    }
+                    showRemoteSeriesSeasons(name, all)
+                }
+            }
+            section("TV & SPORTS", tv.size)
+            tv.forEach { e ->
+                result(e.title, "TV / Sports", listOf(e.language, e.country, e.genre).filter { it.isNotBlank() }.joinToString("  •  "), e.posterUrl) {
+                    stopPreviousPlaybackForIncomingLink(); setPlayerOnlyVisible(true)
+                    if (e.playbackConfigId.isNotBlank()) fetchAndPlayPrivatePackage(e.playbackConfigId, e.title)
+                    else if (e.isPlaylist) loadPlaylistUrl(e.streamUrl)
+                    else playSavedStream(e.playbackValue, e.title)
+                }
+            }
+            if (local.isNotEmpty()) {
+                section("MY LIBRARY", local.size)
+                local.forEach { e ->
+                    result(e.title, e.category, e.seriesName.ifBlank { e.seasonName }, "") {
+                        stopPreviousPlaybackForIncomingLink(); setPlayerOnlyVisible(true)
+                        if (e.isPlaylist && !e.uri.startsWith("NOVA_PLAYBACK_V1:")) loadPlaylistUrl(e.uri)
+                        else playSavedStream(e.uri, e.title, isMovieContent = e.category.contains("movie", true))
+                    }
+                }
+            }
+            if (total == 0) results.addView(TextView(this).apply {
+                text = "“" + query + "” के लिए कोई matching Movie, Series या TV content नहीं मिला।"
+                textSize = 13f; setTextColor(0xFFB8C4D3.toInt())
+                setPadding(dp(4), dp(14), dp(4), dp(18))
             })
         }
-        scroll.visibility = View.VISIBLE
+
+        input.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { renderSearch(s?.toString().orEmpty()) }
+            override fun afterTextChanged(s: android.text.Editable?) {}
+        })
+        input.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH) {
+                val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+                imm.hideSoftInputFromWindow(input.windowToken, 0); true
+            } else false
+        }
+        renderSearch("")
+        refreshRemoteMediaCatalog {
+            if (homeSearchPanel === panel && input.text.isNotBlank()) renderSearch(input.text.toString())
+        }
+        input.requestFocus()
+        input.post {
+            val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+            imm.showSoftInput(input, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT)
+        }
+    }
+
+    private fun closeHomeInlineSearch() {
+        val panel = homeSearchPanel ?: return
+        val imm = getSystemService(android.content.Context.INPUT_METHOD_SERVICE) as android.view.inputmethod.InputMethodManager
+        currentFocus?.let { imm.hideSoftInputFromWindow(it.windowToken, 0); it.clearFocus() }
+        (panel.parent as? android.view.ViewGroup)?.removeView(panel)
+        homeSearchOriginalVisibility.forEach { (view, visibility) ->
+            if (view.parent != null) view.visibility = visibility
+        }
+        homeSearchOriginalVisibility = emptyMap()
+        homeSearchPanel = null
     }
 
     private fun showLibrary(category: String?) {
@@ -5208,6 +5303,7 @@ private fun showAddLinkDialog() {
 
     @Suppress("DEPRECATION")
     override fun onBackPressed() {
+        if (homeSearchPanel != null) { closeHomeInlineSearch(); return }
         when {
             // One Back closes playback completely, even if it was launched from IPTV.
             isFullscreen -> {
