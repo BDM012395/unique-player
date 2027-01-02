@@ -2904,9 +2904,10 @@ private fun showAddLinkDialog() {
                         language = item.language, playbackValue = item.uri, isPlaylist = item.isPlaylist)
                 }
         } else emptyList()
-        val entries = (catalogEntries + legacySportsEntries).distinctBy {
-            it.title.trim().lowercase() + "|" + it.playbackValue.trim()
-        }
+        // Catalog IDs are the stable identity. Deduplicating by title/playbackValue
+        // incorrectly collapsed episodes from different Series because private
+        // playbackConfigId entries have an empty playbackValue (and episode titles repeat).
+        val entries = (catalogEntries + legacySportsEntries).distinctBy { it.id }
         renderIndependentCatalogScreen(category, entries)
     }
 
