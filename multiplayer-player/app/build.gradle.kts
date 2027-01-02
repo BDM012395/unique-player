@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.13: swipeable movie-only Home hero carousel.
+// MultiPlayer v1.3.14: persistent Home autoplay and flat Live TV list.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 44
-        versionName = "1.3.13"
+        versionCode = 45
+        versionName = "1.3.14"
     }
 
     compileOptions {
