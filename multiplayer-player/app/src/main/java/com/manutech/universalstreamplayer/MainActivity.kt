@@ -3200,6 +3200,15 @@ private fun showAddLinkDialog() {
                 renderEntries(fullSelection, entries)
             }
 
+            // Keep the compact Latest shelf, but always expose the complete catalog.
+            // Missing genre/language/country metadata must never make valid items undiscoverable.
+            if (browseEntries.isNotEmpty()) addPosterRow(
+                if (category == "Movies") "All Movies (${browseEntries.size})" else "All Series (${browseEntries.size})",
+                browseEntries.take(30)
+            ) {
+                renderEntries(entries, entries)
+            }
+
             val curated = if (category == "Movies") listOf(
                 "Bollywood" to listOf("industry:bollywood", "language:hindi"),
                 "Hollywood" to listOf("industry:hollywood", "tag:hollywood"),
