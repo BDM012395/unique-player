@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.11: preserve every Series episode using stable catalog IDs.
+// MultiPlayer v1.3.12: unified Home search across Movies, Series and TV.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 42
-        versionName = "1.3.11"
+        versionCode = 43
+        versionName = "1.3.12"
     }
 
     compileOptions {
