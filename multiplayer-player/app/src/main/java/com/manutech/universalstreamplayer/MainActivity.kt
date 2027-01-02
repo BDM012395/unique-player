@@ -1,4 +1,4 @@
-// Build trigger: compile the repaired 1.10.63 IPTV external-share return flow.
+// Build trigger: add swipeable movie-only Home hero carousel.
 package com.manutech.universalstreamplayer
 
 import android.net.Uri
@@ -2170,13 +2170,12 @@ private fun showAddLinkDialog() {
             val haystack = (entry.genre + " " + entry.tags + " " + entry.language + " " + entry.country + " " + entry.industry).lowercase()
             return terms.any { term -> haystack.contains(term.lowercase()) }
         }
-        // Home's featured carousel is shared by Movies and Series, not movie-only.
-        val allHomeMedia = (movies + series).distinctBy { it.id }
-        val heroItems = allHomeMedia.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
-            .thenByDescending { it.year.toIntOrNull() ?: 0 }).take(7)
+        // Home hero is a movie-only banner carousel. Movies and Series screens remain unchanged.
+        val heroItems = movies.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
+            .thenByDescending { it.year.toIntOrNull() ?: 0 }).take(10)
         if (heroHost != null && heroItems.isNotEmpty()) {
             val frame = FrameLayout(this).apply {
-                layoutParams = LinearLayout.LayoutParams(-1, hdp(315))
+                layoutParams = LinearLayout.LayoutParams(-1, hdp(350))
                 background = android.graphics.drawable.GradientDrawable().apply { setColor(0xFF18243A.toInt()); cornerRadius = hdp(16).toFloat() }
                 clipToOutline = true
                 isClickable = true
@@ -2193,7 +2192,7 @@ private fun showAddLinkDialog() {
                     android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(0x00000000, 0xE6000000.toInt())
                 )
-                layoutParams = FrameLayout.LayoutParams(-1, hdp(150), android.view.Gravity.BOTTOM)
+                layoutParams = FrameLayout.LayoutParams(-1, hdp(165), android.view.Gravity.BOTTOM)
             }
             frame.addView(shade)
             val overlay = LinearLayout(this).apply {
@@ -2203,15 +2202,21 @@ private fun showAddLinkDialog() {
                 layoutParams = FrameLayout.LayoutParams(-1, -2, android.view.Gravity.BOTTOM)
             }
             val title = TextView(this).apply {
-                textSize = 20f; maxLines = 2; setTextColor(-1)
+                textSize = 21f; maxLines = 2; setTextColor(-1)
                 typeface = android.graphics.Typeface.DEFAULT_BOLD
             }
             overlay.addView(title)
-            overlay.addView(TextView(this).apply {
-                text = "FEATURED ON MULTIPLAYER  •  WATCH NOW  ›"
+            val hint = TextView(this).apply {
+                text = "FEATURED MOVIE  •  TAP TO WATCH  ›"
                 textSize = 10f; letterSpacing = .08f; setTextColor(0xFFFFC94A.toInt())
                 setPadding(0, hdp(5), 0, 0)
-            })
+            }
+            overlay.addView(hint)
+            val position = TextView(this).apply {
+                textSize = 11f; setTextColor(0xFFE6EAF2.toInt())
+                setPadding(0, hdp(8), 0, 0)
+            }
+            overlay.addView(position)
             frame.addView(overlay)
             heroHost.addView(frame)
             var heroIndex = 0
@@ -2219,7 +2224,8 @@ private fun showAddLinkDialog() {
                 val item = heroItems[index]
                 title.text = item.title + if (item.year.isNotBlank()) "  •  " + item.year else ""
                 poster.contentDescription = item.title
-                loadRemoteSeriesPoster(poster, item.posterUrl, 315)
+                position.text = "${index + 1} / ${heroItems.size}     SWIPE  ‹  ›"
+                loadRemoteSeriesPoster(poster, item.posterUrl, 350)
                 frame.setOnClickListener { showRemoteMediaDetails(item) }
             }
             showHero(heroIndex)
@@ -2232,7 +2238,42 @@ private fun showAddLinkDialog() {
                 }
             }
             homeHeroTick = tick
-            if (heroItems.size > 1) homeHeroHandler.postDelayed(tick, 5500L)
+            if (heroItems.size > 1) {
+                frame.setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> true
+                        android.view.MotionEvent.ACTION_UP -> {
+                            val dx = event.x - event.downTime.toFloat() // replaced below by tracked gesture delta
+                            true
+                        }
+                        else -> true
+                    }
+                }
+                var swipeStartX = 0f
+                frame.setOnTouchListener { view, event ->
+                    when (event.actionMasked) {
+                        android.view.MotionEvent.ACTION_DOWN -> {
+                            swipeStartX = event.x
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_UP -> {
+                            val dx = event.x - swipeStartX
+                            if (kotlin.math.abs(dx) > hdp(36)) {
+                                heroIndex = (heroIndex + if (dx < 0) 1 else heroItems.size - 1) % heroItems.size
+                                showHero(heroIndex)
+                                homeHeroHandler.removeCallbacks(tick)
+                                homeHeroHandler.postDelayed(tick, 5500L)
+                            } else {
+                                view.performClick()
+                            }
+                            true
+                        }
+                        android.view.MotionEvent.ACTION_CANCEL -> true
+                        else -> true
+                    }
+                }
+                homeHeroHandler.postDelayed(tick, 5500L)
+            }
         }
 
         fun addHomeRow(heading: String, items: List<RemoteMediaEntry>, target: String?) {
