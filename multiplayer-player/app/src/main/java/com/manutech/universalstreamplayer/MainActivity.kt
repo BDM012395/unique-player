@@ -3176,6 +3176,22 @@ private fun showAddLinkDialog() {
                     }
             } else filtered.distinctBy { it.id }
 
+            // Show the complete category list immediately. Do not hide entries behind
+            // a horizontal preview shelf or a separate MORE action.
+            if (category == "Series" || category == "Movies") {
+                val total = if (category == "Series") browseEntries.size else entries.distinctBy { it.id }.size
+                val detail = if (category == "Series") "  •  ${entries.size} EPISODES" else ""
+                content.addView(TextView(this).apply {
+                    text = "ALL ${category.uppercase()} ($total)$detail"
+                    textSize = 16f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setTextColor(0xFFB69BFF.toInt())
+                    setPadding(dp(3), dp(8), dp(3), dp(12))
+                })
+                renderEntries(entries, entries)
+                return
+            }
+
             val categoryGroups = linkedMapOf<Pair<String, String>, MutableList<RemoteMediaEntry>>()
             browseEntries.forEach { entry ->
                 categoryValues(entry).forEach { key ->
