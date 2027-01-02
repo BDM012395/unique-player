@@ -3611,8 +3611,9 @@ private fun showAddLinkDialog() {
         panel.addView(results)
 
         homeSearchOriginalVisibility = (0 until rootContent.childCount).map { rootContent.getChildAt(it) }
-            .filter { it.id != R.id.player_container && it.id != R.id.player_section_title }
-            .associateWith { it.visibility }
+            .filterIndexed { index, view ->
+                index > 0 && view.id != R.id.player_container && view.id != R.id.player_section_title
+            }.associateWith { it.visibility }
         homeSearchOriginalVisibility.forEach { (view, _) -> view.visibility = View.GONE }
         rootContent.addView(panel, 1)
         homeSearchPanel = panel
