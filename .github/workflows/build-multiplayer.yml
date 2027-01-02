@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.3.13 (versionCode 44): preserve every Series episode using stable catalog IDs.
+# v1.3.14 (versionCode 45): preserve every Series episode using stable catalog IDs.
 # Publish only from the multiplayer branch after PR validation.
 
 on:
@@ -39,11 +39,11 @@ jobs:
           grep -Fq 'namespace = "com.manutech.universalstreamplayer"' multiplayer-player/app/build.gradle.kts
           grep -Fq 'android:label="MultiPlayer"' multiplayer-player/app/src/main/AndroidManifest.xml
           grep -Fq 'com.manutech.allinoneplayer' multiplayer-latest.json
-          grep -Eq 'versionCode = 44' multiplayer-player/app/build.gradle.kts
-          grep -Eq 'versionName = "1.3.13"' multiplayer-player/app/build.gradle.kts
-          grep -Eq '"version": "1.3.13"' multiplayer-latest.json
-          grep -Eq '"versionCode": 44' multiplayer-latest.json
-          grep -Fq 'multiplayer-v1.3.13/app-release.apk' multiplayer-latest.json
+          grep -Eq 'versionCode = 45' multiplayer-player/app/build.gradle.kts
+          grep -Eq 'versionName = "1.3.14"' multiplayer-player/app/build.gradle.kts
+          grep -Eq '"version": "1.3.14"' multiplayer-latest.json
+          grep -Eq '"versionCode": 45' multiplayer-latest.json
+          grep -Fq 'multiplayer-v1.3.14/app-release.apk' multiplayer-latest.json
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -119,11 +119,11 @@ jobs:
         if: github.event_name != 'pull_request'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: multiplayer-v1.3.13
-          name: MultiPlayer v1.3.13
+          tag_name: multiplayer-v1.3.14
+          name: MultiPlayer v1.3.14
           target_commitish: multiplayer
           draft: false
           prerelease: false
           overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.3.12 adds a large swipeable, auto-advancing Movies-only featured banner on Home. Live TV/Sports, Movies and Series screens remain unchanged. Preserves the existing application ID, namespace, and release signing identity."
+          body: "MultiPlayer v1.3.14 keeps the Home Movies-only banner auto-advancing after returning from other tabs and presents Live TV channels in one flat list without category tabs. Movies and Series screens are unchanged. Preserves the existing application ID, namespace, and release signing identity."
