@@ -2171,6 +2171,8 @@ private fun showAddLinkDialog() {
             return terms.any { term -> haystack.contains(term.lowercase()) }
         }
         // Home hero is a movie-only banner carousel. Movies and Series screens remain unchanged.
+        // Keep the existing combined Home discovery shelves intact below the banner.
+        val allHomeMedia = (movies + series).distinctBy { it.id }
         val heroItems = movies.sortedWith(compareByDescending<RemoteMediaEntry> { it.featured || it.trending }
             .thenByDescending { it.year.toIntOrNull() ?: 0 }).take(10)
         if (heroHost != null && heroItems.isNotEmpty()) {
