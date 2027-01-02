@@ -1,5 +1,5 @@
 name: Build MultiPlayer Signed Release
-# v1.3.10 (versionCode 39): Series navigation, grouping, poster title and MORE-list fixes.
+# v1.3.10 (versionCode 41): show complete Movies and Series catalogs directly.
 # Publish only from the multiplayer branch after PR validation.
 
 on:
@@ -126,4 +126,4 @@ jobs:
           prerelease: false
           overwrite_files: true
           files: multiplayer-player/app/build/outputs/apk/release/app-release.apk
-          body: "MultiPlayer v1.3.10 includes Series navigation and grouping fixes, normalized series titles, correct series poster titles, full-list MORE navigation, and a deduplicated Home Series shelf with season navigation, and fixes MORE lists to include every season and episode. Preserves the existing application ID, namespace, and release signing identity."
+          body: "MultiPlayer v1.3.10 shows the complete Movies and Series catalog lists directly, without requiring a horizontal preview shelf or MORE action. Series remain grouped by title with their seasons and episodes. Preserves the existing application ID, namespace, and release signing identity."
