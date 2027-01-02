@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.10: show the complete Movies and Series catalogs directly.
+// MultiPlayer v1.3.11: preserve every Series episode using stable catalog IDs.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 41
-        versionName = "1.3.10"
+        versionCode = 42
+        versionName = "1.3.11"
     }
 
     compileOptions {
