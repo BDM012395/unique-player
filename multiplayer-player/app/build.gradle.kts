@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.8: preserve complete Series season and episode lists on MORE navigation.
+// MultiPlayer v1.3.10: show the complete Movies and Series catalogs directly.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 40
-        versionName = "1.3.9"
+        versionCode = 41
+        versionName = "1.3.10"
     }
 
     compileOptions {

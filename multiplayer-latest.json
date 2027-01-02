@@ -1,7 +1,7 @@
 {
-  "version": "1.3.9",
-  "versionCode": 40,
+  "version": "1.3.10",
+  "versionCode": 41,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.9/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.3.9 includes the Series navigation and grouping fixes, normalized series titles, correct series poster titles, full-list MORE navigation, and deduplicated Home Series shelf with season navigation, and fixes MORE lists to include every season and episode. Preserves the existing application ID, namespace, and release signing identity."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.10/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.10 shows the complete Movies and Series catalog lists directly, without requiring a horizontal preview shelf or MORE action. Series remain grouped by title with their seasons and episodes. Preserves the existing application ID, namespace, and release signing identity."
 }
