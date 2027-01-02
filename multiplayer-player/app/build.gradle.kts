@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.14: persistent Home autoplay and flat Live TV list.
+// MultiPlayer v1.3.15: restore IPTV category navigation while keeping Home Live TV flat.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 45
-        versionName = "1.3.14"
+        versionCode = 46
+        versionName = "1.3.15"
     }
 
     compileOptions {
