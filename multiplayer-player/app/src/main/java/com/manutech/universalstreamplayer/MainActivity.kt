@@ -1636,6 +1636,7 @@ private fun showAddLinkDialog() {
 
     private fun showIptvCategories() {
         val entries = libraryEntries.filter { it.category.startsWith("IPTV: ") }
+        val categories = entries.map { it.category.removePrefix("IPTV: ") }.distinct()
         val density = resources.displayMetrics.density
         fun dp(value: Int) = (value * density).toInt()
         val originalParent = rootScroll.parent as? android.view.ViewGroup ?: return
@@ -1684,7 +1685,18 @@ private fun showAddLinkDialog() {
         screen.addView(header)
         screen.addView(playerContainer, LinearLayout.LayoutParams(-1, dp(230)))
 
-        // Live TV is presented as one normal, flat channel list; no category tabs.
+        val categoryStrip = HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false
+            setBackgroundColor(0xFF121A2B.toInt())
+        }
+        val categoryRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        categoryStrip.addView(categoryRow)
+        screen.addView(categoryStrip, LinearLayout.LayoutParams(-1, -2))
+
         var selectedLanguage = "All"
         val favoritePrefs = getSharedPreferences("iptv_favorites", MODE_PRIVATE)
         val favoriteUris = favoritePrefs.getStringSet("uris", emptySet())?.toMutableSet() ?: mutableSetOf()
@@ -1736,7 +1748,7 @@ private fun showAddLinkDialog() {
             val query = searchBox.text.toString().trim()
             val showFavorites = favoritesOnly.isChecked
             val items = entries.filter { entry ->
-                val matchesCategory = true
+                val matchesCategory = query.isNotBlank() || showFavorites || entry.category.removePrefix("IPTV: ") == category
                 val matchesLanguage = selectedLanguage == "All" || entry.language.equals(selectedLanguage, true)
                 val matchesQuery = query.isBlank() || entry.title.contains(query, true) || entry.category.contains(query, true)
                 val matchesFavorite = !showFavorites || favoriteUris.contains(entry.uri)
@@ -1847,19 +1859,30 @@ private fun showAddLinkDialog() {
                     setPadding(dp(12), dp(18), dp(12), dp(18))
                 })
             }
-            // All IPTV channels remain in one flat list, regardless of their source group.
+            for (index in 0 until categoryRow.childCount) {
+                val child = categoryRow.getChildAt(index)
+                if (child is TextView) {
+                    val selected = child.tag == category
+                    child.setTextColor(if (selected) 0xFF07111F.toInt() else 0xFFDCE7F7.toInt())
+                    child.background = android.graphics.drawable.GradientDrawable(
+                        android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT,
+                        if (selected) intArrayOf(0xFFB66BFF.toInt(), 0xFF6B65F5.toInt())
+                        else intArrayOf(0xFF263653.toInt(), 0xFF192840.toInt())
+                    ).apply { cornerRadius = dp(18).toFloat(); setStroke(dp(1), if (selected) 0xFFBCA2FF.toInt() else 0x445C79A8) }
+                }
+            }
         }
 
         languageFilter.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(parent: AdapterView<*>?) { }
             override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
                 selectedLanguage = if (position == 0) "All" else languageOptions[position]
-                showCategory("All")
+                iptvSelectedCategory?.let { showCategory(it) }
             }
         }
 
         favoritesOnly.setOnCheckedChangeListener { _, _ ->
-            showCategory("All")
+            iptvSelectedCategory?.let { showCategory(it) }
         }
         val searchHandler = android.os.Handler(mainLooper)
         var pendingSearch: Runnable? = null
@@ -1867,7 +1890,7 @@ private fun showAddLinkDialog() {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) { }
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
                 pendingSearch?.let { searchHandler.removeCallbacks(it) }
-                val task = Runnable { showCategory("All") }
+                val task = Runnable { iptvSelectedCategory?.let { showCategory(it) } }
                 pendingSearch = task
                 searchHandler.postDelayed(task, 180)
             }
@@ -1906,7 +1929,25 @@ private fun showAddLinkDialog() {
                 }
             })
         } else {
-            showCategory("All")
+            categories.forEach { category ->
+                categoryRow.addView(TextView(this).apply {
+                    tag = category
+                    text = categoryEmoji(category) + "  " + category.uppercase()
+                    textSize = 13f
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    setTextColor(-1)
+                    background = android.graphics.drawable.GradientDrawable().apply {
+                        setColor(0xFF263653.toInt()); cornerRadius = dp(18).toFloat()
+                        setStroke(dp(1), 0x445C79A8)
+                    }
+                    setOnClickListener { showCategory(category) }
+                }, LinearLayout.LayoutParams(-2, -2).apply {
+                    setMargins(dp(4), 0, dp(4), 0)
+                })
+            }
+            showCategory(iptvSelectedCategory?.takeIf { categories.contains(it) } ?: categories.first())
         }
 
         val footer = LinearLayout(this).apply {
