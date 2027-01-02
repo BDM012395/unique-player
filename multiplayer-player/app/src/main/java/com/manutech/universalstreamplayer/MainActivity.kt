@@ -3631,7 +3631,7 @@ private fun showAddLinkDialog() {
                 return
             }
             fun matches(entry: RemoteMediaEntry): Boolean {
-                val fields = listOf(entry.title, entry.seriesName, entry.episodeTitle, entry.season,
+                val fields = listOf(entry.title, entry.category, entry.seriesName, entry.episodeTitle, entry.season,
                     entry.genre, entry.tags, entry.language, entry.country, entry.industry,
                     entry.description, entry.director, entry.cast)
                 return fields.any { it.contains(query, true) }
