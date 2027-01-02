@@ -1,4 +1,4 @@
-// MultiPlayer v1.3.12: unified Home search across Movies, Series and TV.
+// MultiPlayer v1.3.13: swipeable movie-only Home hero carousel.
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
@@ -16,8 +16,8 @@ android {
         applicationId = "com.manutech.allinoneplayer"
         minSdk = 23
         targetSdk = 35
-        versionCode = 43
-        versionName = "1.3.12"
+        versionCode = 44
+        versionName = "1.3.13"
     }
 
     compileOptions {
