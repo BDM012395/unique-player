@@ -1,7 +1,7 @@
 {
-  "version": "1.3.13",
-  "versionCode": 44,
+  "version": "1.3.14",
+  "versionCode": 45,
   "packageName": "com.manutech.allinoneplayer",
-  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.13/app-release.apk",
-  "releaseNotes": "MultiPlayer v1.3.13 adds a large swipeable, auto-advancing Movies-only featured banner on Home. Live TV/Sports, Movies and Series screens remain unchanged."
+  "apkUrl": "https://github.com/BDM012395/unique-player/releases/download/multiplayer-v1.3.14/app-release.apk",
+  "releaseNotes": "MultiPlayer v1.3.14 keeps the Home Movies-only banner auto-advancing after returning from other tabs and presents Live TV channels in one flat list without category tabs. Movies and Series screens are unchanged."
 }
