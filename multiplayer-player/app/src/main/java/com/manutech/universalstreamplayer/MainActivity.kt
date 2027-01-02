@@ -2239,16 +2239,6 @@ private fun showAddLinkDialog() {
             }
             homeHeroTick = tick
             if (heroItems.size > 1) {
-                frame.setOnTouchListener { view, event ->
-                    when (event.actionMasked) {
-                        android.view.MotionEvent.ACTION_DOWN -> true
-                        android.view.MotionEvent.ACTION_UP -> {
-                            val dx = event.x - event.downTime.toFloat() // replaced below by tracked gesture delta
-                            true
-                        }
-                        else -> true
-                    }
-                }
                 var swipeStartX = 0f
                 frame.setOnTouchListener { view, event ->
                     when (event.actionMasked) {
@@ -2259,7 +2249,8 @@ private fun showAddLinkDialog() {
                         android.view.MotionEvent.ACTION_UP -> {
                             val dx = event.x - swipeStartX
                             if (kotlin.math.abs(dx) > hdp(36)) {
-                                heroIndex = (heroIndex + if (dx < 0) 1 else heroItems.size - 1) % heroItems.size
+                                val step = if (dx < 0) 1 else heroItems.size - 1
+                                heroIndex = (heroIndex + step) % heroItems.size
                                 showHero(heroIndex)
                                 homeHeroHandler.removeCallbacks(tick)
                                 homeHeroHandler.postDelayed(tick, 5500L)
